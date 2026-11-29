@@ -1,0 +1,73 @@
+# Single-File 3D Lab · 单文件纯代码 3D 交互实验室
+
+<p align="center">
+  <a href="https://littledragonman.github.io/single-file-3d-lab/"><img src="https://img.shields.io/badge/Live_Demo-GitHub_Pages-f59e0b?style=for-the-badge" alt="Live Demo" /></a>
+  <img src="https://img.shields.io/badge/Three.js-WebGL-0ea5e9?style=for-the-badge" alt="Three.js" />
+  <img src="https://img.shields.io/badge/Zero_Assets-Single_HTML-10b981?style=for-the-badge" alt="Single HTML" />
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-6366f1?style=for-the-badge" alt="MIT License" /></a>
+</p>
+
+> **Zero external 3D models · Zero image textures · Zero physics engines · Zero audio files.**  
+> Every interactive 3D experiment lives inside **one self-contained `.html` file** powered by procedural Three.js, GLSL shaders, and Web Audio API.
+>
+> **零外部 3D 模型 · 零贴图素材 · 零物理引擎 · 零音频文件。**  
+> 每个 3D 交互实验都浓缩在 **1 个独立的 `.html` 文件**中，打开浏览器即可直接体验与二次改造（公众号 **「开源淘金客」** 开源实战实验室出品）。
+
+---
+
+## 🌐 在线试玩入口 / Live Demos
+
+👉 **作品集主页 / Lab Portal**：[https://littledragonman.github.io/single-file-3d-lab/](https://littledragonman.github.io/single-file-3d-lab/)
+
+| 项目 / Demo | 在线体验 / Play Online | 核心技术亮点 / Highlights |
+| :--- | :--- | :--- |
+| **1. 3D Q弹切果冻 (`slice_jelly.html`)** | [🔪 点击在线切果冻](https://littledragonman.github.io/single-file-3d-lab/slice_jelly.html) | 实时 3D 三角网格平面切割与闭合封口、体积守恒软体 Q 弹震荡、PMREM 摄影棚物理折射、4 种口味切换、Web Audio ASMR 音效、一键录短视频 |
+| **2. 3D 鹈鹕骑自行车 (`pelican_bicycle.html`)** | [🚲 点击在线围观骑车](https://littledragonman.github.io/single-file-3d-lab/pelican_bicycle.html) | 躯干颈部一体无缝参数化放样、分层羽翼、2-Bone 逆向运动学脚踏联动、多层雾气化体积云、GLSL 动态波光海面、晴空/落日氛围切换 |
+
+---
+
+## 🍓 Demo 1：3D Q弹切果冻（Interactive 3D Jelly Slicer）
+
+<p align="center">
+  <img src="./assets/jelly_demo.gif" alt="3D Q弹切果冻实时演示" width="600" />
+</p>
+
+- **Real-time 3D Triangle-Plane Slicing**：左键在屏幕上任意方向划线，算法实时将跨越刀面的三角形精准一分为二并生成闭合光滑切面，支持无限连切到薄片。
+- **Volume-Preserving Soft-Body Jiggle**：底部贴合骨瓷盘、顶部按阻尼谐振子 Q 弹摇晃并保持体积守恒（`scaleXZ = 1 / sqrt(scaleY)`），内部悬浮果肉粒与微气泡同步形变。
+- **4 Translucent Flavors**：草莓蜜桃冻 / 金芒布丁冻 / 青提玉露冻 / 日式焦糖布丁，一键切换。
+- **Zero-Asset Web Audio ASMR & Video Recorder**：纯代码合成切冻沙沙声与回弹声，内置 `🎥 录短视频` 一键导出纯净 WebM 成片。
+
+<p align="center">
+  <img src="./assets/jelly_4flavors.jpg" alt="4种口味实机切割拼图" width="720" />
+</p>
+
+---
+
+## 🚲 Demo 2：3D 鹈鹕骑自行车（Pelican Riding a Bicycle）
+
+<p align="center">
+  <img src="./assets/pelican_preview.png" alt="3D 鹈鹕骑自行车实景渲染" width="720" />
+</p>
+
+- **Unified Seamless Lofted Anatomy**：尾根 → 躯干 → 前胸 → S 型长颈单一连续脊柱放样（零拼缝），配合闭合渐变上喙、褶皱立体喉囊与分层飞羽。
+- **2-Bone Inverse Kinematics (IK)**：双腿与三趾鸭蹼由实时 2-Bone 逆向运动学精准锁死在旋转脚踏板上。
+- **Procedural Coastal Environment**：自定义 GLSL 波光海浪 + 拍岸白浪花、多层 FBM 雾气化体积云、程序化 PBR 沥青/风纹沙滩贴图、真羽状复叶椰树与 PMREM 天空 IBL 环境反射。
+
+---
+
+## 🚀 本地运行 / Run Locally
+
+无需安装任何依赖，直接克隆后用任意静态服务器（或现代浏览器直接打开）即可运行：
+
+```bash
+git clone https://github.com/LittleDragonMan/single-file-3d-lab.git
+cd single-file-3d-lab
+python -m http.server 8000
+# 浏览器访问 http://localhost:8000
+```
+
+---
+
+## 📄 开源协议 / License
+
+本项目采用 [MIT License](./LICENSE) 开源，欢迎 Star、Fork 与二次创作！

@@ -1,0 +1,1871 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D 鹈鹕骑自行车 · 电影级一体曲面与海滨实景渲染 | 开源淘金客</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b1221;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      user-select: none;
+    }
+    #canvas-wrap { width: 100%; height: 100%; position: relative; }
+
+    .hud {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      z-index: 10;
+      padding: 14px 18px;
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f8fafc;
+      max-width: 335px;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .hud.hidden { opacity: 0; pointer-events: none; transform: translateY(-10px); }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      color: #fbbf24;
+      background: rgba(251, 191, 36, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.34);
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    .hud h1 { font-size: 17px; font-weight: 700; margin-bottom: 4px; }
+    .hud p { font-size: 12px; color: #cbd5e1; line-height: 1.5; }
+
+    .controls {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.58);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .controls.hidden { opacity: 0; pointer-events: none; transform: translate(-50%, 16px); }
+
+    .btn {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.09);
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { background: rgba(255, 255, 255, 0.19); transform: translateY(-1px); }
+    .btn.active {
+      background: linear-gradient(135deg, #f59e0b, #fbbf24);
+      color: #0f172a;
+      border-color: transparent;
+    }
+
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #e2e8f0;
+      font-size: 12px;
+      padding: 0 6px;
+    }
+    input[type="range"] {
+      width: 78px;
+      accent-color: #fbbf24;
+      cursor: pointer;
+    }
+
+    .tip {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      z-index: 10;
+      font-size: 11px;
+      color: rgba(248, 250, 252, 0.80);
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(10px);
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <div class="hud" id="hud">
+    <div class="badge">✦ 开源淘金客 · AI 3D 整活实测 v4</div>
+    <h1>纯代码 3D 鹈鹕骑自行车（实景电影版）</h1>
+    <p>躯干颈部一体无缝放样 + 髋关节自然衔接 + 雾气分层体积云 + GLSL 动态波光海面 + 程序化 PBR 贴图与 IBL 环境反射。</p>
+  </div>
+
+  <div class="tip" id="tip">左键旋转 · 滚轮缩放 · 空格鸣笛拍翅 · H 隐藏界面</div>
+
+  <div class="controls" id="controls">
+    <button class="btn active" data-cam="orbit">自由视角</button>
+    <button class="btn" data-cam="side">侧面跟拍</button>
+    <button class="btn" data-cam="front">头部特写</button>
+    <button class="btn" data-cam="cinema">环绕大片</button>
+    <button class="btn" id="btn-theme">落日海风</button>
+    <button class="btn" id="btn-flap">拍翅鸣笛</button>
+    <div class="slider-wrap">
+      <span>车速</span>
+      <input type="range" id="speed" min="0" max="2.4" step="0.05" value="1.05" />
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // ==================== 1. 场景、相机与渲染器 ====================
+    const container = document.getElementById('canvas-wrap');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(39, window.innerWidth / window.innerHeight, 0.08, 280);
+    camera.position.set(3.2, 2.0, 4.15);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.88;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.target.set(0.08, 1.35, 0);
+    controls.minDistance = 1.0;
+    controls.maxDistance = 13.0;
+    controls.maxPolarAngle = Math.PI * 0.492;
+
+    // ==================== 2. 程序化高精 PBR 纹理工厂 ====================
+    function makeNoise2D(seed) {
+      return (x, y) => {
+        const s = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
+        return s - Math.floor(s);
+      };
+    }
+    function smoothNoise(x, y, rand) {
+      const ix = Math.floor(x), iy = Math.floor(y);
+      const fx = x - ix, fy = y - iy;
+      const ux = fx * fx * (3 - 2 * fx);
+      const uy = fy * fy * (3 - 2 * fy);
+      const a = rand(ix, iy), b = rand(ix + 1, iy);
+      const c = rand(ix, iy + 1), d = rand(ix + 1, iy + 1);
+      return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+    }
+    function fbm(x, y, rand, octaves = 5) {
+      let v = 0, amp = 0.5, freq = 1;
+      for (let i = 0; i < octaves; i++) {
+        v += amp * smoothNoise(x * freq, y * freq, rand);
+        freq *= 2.02;
+        amp *= 0.5;
+      }
+      return v;
+    }
+
+    // 2.1 真实颗粒沥青路面纹理（漫反射 + 凹凸粗糙感）
+    function createAsphaltTextures() {
+      const size = 512;
+      const cCol = document.createElement('canvas');
+      const cBump = document.createElement('canvas');
+      cCol.width = cBump.width = size;
+      cCol.height = cBump.height = size;
+      const ctxC = cCol.getContext('2d');
+      const ctxB = cBump.getContext('2d');
+      const imgC = ctxC.createImageData(size, size);
+      const imgB = ctxB.createImageData(size, size);
+      const rand = makeNoise2D(11);
+
+      for (let y = 0; y < size; y++) {
+        // 两条微微发亮的轮胎压痕带
+        const vNorm = y / size;
+        const track = Math.exp(-Math.pow((vNorm - 0.30) * 9, 2)) + Math.exp(-Math.pow((vNorm - 0.70) * 9, 2));
+        for (let x = 0; x < size; x++) {
+          const grain = rand(x, y);
+          const patch = fbm(x / 36, y / 36, rand, 4);
+          const fine = fbm(x / 7, y / 7, rand, 3);
+          const base = 54 + patch * 22 + fine * 14 + (grain - 0.5) * 26 - track * 8;
+          const idx = (y * size + x) * 4;
+          imgC.data[idx] = THREE.MathUtils.clamp(base * 0.96, 25, 115);
+          imgC.data[idx + 1] = THREE.MathUtils.clamp(base * 1.00, 28, 120);
+          imgC.data[idx + 2] = THREE.MathUtils.clamp(base * 1.08, 32, 130);
+          imgC.data[idx + 3] = 255;
+
+          const bVal = THREE.MathUtils.clamp(110 + (grain - 0.5) * 95 + fine * 50, 0, 255);
+          imgB.data[idx] = imgB.data[idx + 1] = imgB.data[idx + 2] = bVal;
+          imgB.data[idx + 3] = 255;
+        }
+      }
+      ctxC.putImageData(imgC, 0, 0);
+      ctxB.putImageData(imgB, 0, 0);
+
+      // 绘制微风化的道路边线
+      ctxC.fillStyle = 'rgba(226, 232, 240, 0.42)';
+      ctxC.fillRect(0, 18, size, 10);
+      ctxC.fillRect(0, size - 28, size, 10);
+
+      const map = new THREE.CanvasTexture(cCol);
+      const bump = new THREE.CanvasTexture(cBump);
+      [map, bump].forEach(t => {
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(32, 1);
+        t.anisotropy = 8;
+      });
+      map.colorSpace = THREE.SRGBColorSpace;
+      return { map, bump };
+    }
+
+    // 2.2 真实风纹细腻沙滩纹理（含远海方向湿沙过渡）
+    function createSandTextures() {
+      const size = 512;
+      const cCol = document.createElement('canvas');
+      const cBump = document.createElement('canvas');
+      cCol.width = cBump.width = size;
+      cCol.height = cBump.height = size;
+      const ctxC = cCol.getContext('2d');
+      const ctxB = cBump.getContext('2d');
+      const imgC = ctxC.createImageData(size, size);
+      const imgB = ctxB.createImageData(size, size);
+      const rand = makeNoise2D(29);
+
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const n = fbm(x / 48, y / 48, rand, 4);
+          const ripple = Math.sin(y * 0.22 + Math.sin(x * 0.05) * 2.2 + n * 4.0) * 0.5 + 0.5;
+          const speck = rand(x, y);
+          const shade = 0.88 + n * 0.14 + ripple * 0.05 + (speck - 0.5) * 0.08;
+          const idx = (y * size + x) * 4;
+          imgC.data[idx] = THREE.MathUtils.clamp(212 * shade, 130, 224);
+          imgC.data[idx + 1] = THREE.MathUtils.clamp(182 * shade, 110, 200);
+          imgC.data[idx + 2] = THREE.MathUtils.clamp(138 * shade, 82, 165);
+          imgC.data[idx + 3] = 255;
+
+          const bVal = THREE.MathUtils.clamp(115 + ripple * 60 + (speck - 0.5) * 65, 0, 255);
+          imgB.data[idx] = imgB.data[idx + 1] = imgB.data[idx + 2] = bVal;
+          imgB.data[idx + 3] = 255;
+        }
+      }
+      ctxC.putImageData(imgC, 0, 0);
+      ctxB.putImageData(imgB, 0, 0);
+
+      const map = new THREE.CanvasTexture(cCol);
+      const bump = new THREE.CanvasTexture(cBump);
+      [map, bump].forEach(t => {
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(28, 12);
+        t.anisotropy = 8;
+      });
+      map.colorSpace = THREE.SRGBColorSpace;
+      return { map, bump };
+    }
+
+    // 2.3 细腻羽绒微纹理（让鹈鹕白羽有柔和真实绒感而非塑料球）
+    function createFeatherBumpTexture() {
+      const size = 256;
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#808080';
+      ctx.fillRect(0, 0, size, size);
+      for (let i = 0; i < 420; i++) {
+        const x = (i * 53) % size;
+        const y = (i * 97) % size;
+        const g = ctx.createRadialGradient(x, y, 1, x, y + 6, 12);
+        g.addColorStop(0, 'rgba(210,210,210,0.35)');
+        g.addColorStop(1, 'rgba(90,90,90,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(x, y, 5, 12, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(5, 5);
+      return tex;
+    }
+
+    // 2.4 雾气化蓬松体积云纹理（多层 FBM 羽化边缘 + 顶亮底灰柔和明暗！）
+    function createWispyCloudTexture(seed) {
+      const size = 512;
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      const ctx = c.getContext('2d');
+      const img = ctx.createImageData(size, size);
+      const rand = makeNoise2D(seed);
+
+      for (let y = 0; y < size; y++) {
+        const ny = (y / size) * 2 - 1; // -1 (顶) .. +1 (底)
+        for (let x = 0; x < size; x++) {
+          const nx = (x / size) * 2 - 1;
+          // 椭圆云团基础遮罩（底略平，顶蓬松）
+          const flatY = ny > 0.15 ? (ny - 0.15) * 1.9 + 0.15 : ny;
+          const dist = Math.hypot(nx * 0.92, flatY * 1.18);
+          const n1 = fbm(nx * 2.6 + 4.0, ny * 2.6 + 4.0, rand, 5);
+          const n2 = fbm(nx * 5.8 + 11.0, ny * 5.8 + 11.0, rand, 4);
+          // 雾气化柔边密度函数
+          const density = THREE.MathUtils.smoothstep(1.02 - dist + (n1 - 0.48) * 0.68 + (n2 - 0.5) * 0.24, 0.14, 0.88);
+          // 顶部受阳光照亮纯白，底部带柔和暖灰/蓝灰散射阴影
+          const lit = THREE.MathUtils.clamp(0.76 - ny * 0.26 + n1 * 0.22, 0.48, 1.0);
+          const idx = (y * size + x) * 4;
+          img.data[idx] = Math.round(255 * (0.92 + 0.08 * lit));
+          img.data[idx + 1] = Math.round(255 * (0.90 + 0.10 * lit));
+          img.data[idx + 2] = Math.round(255 * (0.93 + 0.07 * lit));
+          img.data[idx + 3] = Math.round(THREE.MathUtils.clamp(density * 235, 0, 235));
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const asphaltTex = createAsphaltTextures();
+    const sandTex = createSandTextures();
+    const featherBump = createFeatherBumpTexture();
+    const cloudTextures = [createWispyCloudTexture(3), createWispyCloudTexture(17), createWispyCloudTexture(41)];
+
+    // ==================== 3. 大气散射天空 + 太阳光晕 + 真实 IBL 环境反射 ====================
+    const skyUniforms = {
+      topColor: { value: new THREE.Color('#1d6fd6') },
+      midColor: { value: new THREE.Color('#8ecae6') },
+      horizonColor: { value: new THREE.Color('#fef3d6') },
+      sunDir: { value: new THREE.Vector3(0.42, 0.34, -0.84).normalize() },
+      sunColor: { value: new THREE.Color('#fff7d6') },
+    };
+
+    const skyMat = new THREE.ShaderMaterial({
+      uniforms: skyUniforms,
+      side: THREE.BackSide,
+      depthWrite: false,
+      vertexShader: `
+        varying vec3 vDir;
+        void main() {
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 topColor;
+        uniform vec3 midColor;
+        uniform vec3 horizonColor;
+        uniform vec3 sunDir;
+        uniform vec3 sunColor;
+        varying vec3 vDir;
+        void main() {
+          vec3 d = normalize(vDir);
+          float h = clamp(d.y, -0.1, 1.0);
+          vec3 col = mix(horizonColor, midColor, smoothstep(-0.02, 0.24, h));
+          col = mix(col, topColor, smoothstep(0.20, 0.85, h));
+          // 大气太阳散射光晕与太阳圆盘
+          float sunAmt = max(dot(d, normalize(sunDir)), 0.0);
+          col += sunColor * pow(sunAmt, 8.0) * 0.22;
+          col += sunColor * pow(sunAmt, 96.0) * 0.65;
+          col += vec3(1.0) * smoothstep(0.9985, 0.9996, sunAmt) * 1.4;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(140, 36, 24), skyMat);
+    scene.add(skyMesh);
+
+    // 用 PMREM 烘焙真实天空 IBL 环境反射（让车漆、镀铬辐条、车灯、水面反射立刻照片级！）
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    function updateEnvironmentIBL() {
+      const envScene = new THREE.Scene();
+      const envSky = new THREE.Mesh(new THREE.SphereGeometry(30, 24, 16), skyMat.clone());
+      envSky.material.uniforms = {
+        topColor: { value: skyUniforms.topColor.value.clone() },
+        midColor: { value: skyUniforms.midColor.value.clone() },
+        horizonColor: { value: skyUniforms.horizonColor.value.clone() },
+        sunDir: { value: skyUniforms.sunDir.value.clone() },
+        sunColor: { value: skyUniforms.sunColor.value.clone() },
+      };
+      envScene.add(envSky);
+      const rt = pmremGenerator.fromScene(envScene, 0.04);
+      if (scene.environment) scene.environment.dispose();
+      scene.environment = rt.texture;
+      scene.environmentIntensity = 0.48;
+    }
+    updateEnvironmentIBL();
+
+    scene.fog = new THREE.FogExp2('#c8e2f0', 0.0082);
+
+    const hemiLight = new THREE.HemisphereLight('#cde7fa', '#cfa67a', 0.46);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight('#fff2d6', 1.72);
+    sunLight.position.set(8.5, 11.5, 6.2);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 1;
+    sunLight.shadow.camera.far = 38;
+    sunLight.shadow.camera.left = -8.5;
+    sunLight.shadow.camera.right = 8.5;
+    sunLight.shadow.camera.top = 8.5;
+    sunLight.shadow.camera.bottom = -8.5;
+    sunLight.shadow.bias = -0.00035;
+    scene.add(sunLight);
+
+    const rimLight = new THREE.DirectionalLight('#7dd3fc', 0.40);
+    rimLight.position.set(-7, 5, -6);
+    scene.add(rimLight);
+
+    // ==================== 4. 通用建模辅助函数 ====================
+    function makeTube(points, radius, tubularSegments = 36, radialSegments = 14, material) {
+      const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+      const geo = new THREE.TubeGeometry(curve, tubularSegments, radius, radialSegments, false);
+      const mesh = new THREE.Mesh(geo, material);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    function makeSpring(radius, height, turns, wireRadius, material) {
+      const pts = [];
+      const steps = turns * 18;
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const a = u * turns * Math.PI * 2;
+        pts.push(new THREE.Vector3(Math.cos(a) * radius, u * height, Math.sin(a) * radius));
+      }
+      const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), steps, wireRadius, 8, false);
+      const mesh = new THREE.Mesh(geo, material);
+      mesh.castShadow = true;
+      return mesh;
+    }
+
+    // 闭合放样网格（法线严格朝外 + 自动生成 UV 支持微纹理贴图）
+    function buildLoftedMesh(rings, closedEnds, material) {
+      const nR = rings.length;
+      const nV = rings[0].length;
+      const verts = [];
+      const uvs = [];
+      const indices = [];
+
+      for (let i = 0; i < nR; i++) {
+        const u = i / (nR - 1);
+        for (let j = 0; j < nV; j++) {
+          const p = rings[i][j];
+          verts.push(p.x, p.y, p.z);
+          uvs.push(u * 2.5, (j / nV) * 2.0);
+        }
+      }
+      for (let i = 0; i < nR - 1; i++) {
+        for (let j = 0; j < nV; j++) {
+          const jn = (j + 1) % nV;
+          const a = i * nV + j;
+          const b = (i + 1) * nV + j;
+          const c = (i + 1) * nV + jn;
+          const d = i * nV + jn;
+          indices.push(a, b, d, b, c, d);
+        }
+      }
+      if (closedEnds) {
+        const sc = new THREE.Vector3();
+        rings[0].forEach(p => sc.add(p));
+        sc.divideScalar(nV);
+        const scIdx = verts.length / 3;
+        verts.push(sc.x, sc.y, sc.z);
+        uvs.push(0, 0.5);
+        for (let j = 0; j < nV; j++) indices.push(scIdx, (j + 1) % nV, j);
+
+        const ec = new THREE.Vector3();
+        rings[nR - 1].forEach(p => ec.add(p));
+        ec.divideScalar(nV);
+        const ecIdx = verts.length / 3;
+        verts.push(ec.x, ec.y, ec.z);
+        uvs.push(1, 0.5);
+        const base = (nR - 1) * nV;
+        for (let j = 0; j < nV; j++) indices.push(ecIdx, base + j, base + ((j + 1) % nV));
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, material);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    function makeFeatherBlade(length, width, arch, matMain, matQuill) {
+      const group = new THREE.Group();
+      const shape = new THREE.Shape();
+      shape.moveTo(0, 0);
+      shape.bezierCurveTo(length * 0.22, width * 0.50, length * 0.72, width * 0.46, length, 0);
+      shape.bezierCurveTo(length * 0.72, -width * 0.40, length * 0.22, -width * 0.44, 0, 0);
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: 0.007, bevelEnabled: true, bevelThickness: 0.0035, bevelSize: 0.0035, bevelSegments: 2, curveSegments: 14,
+      });
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const t = THREE.MathUtils.clamp(x / length, 0, 1);
+        pos.setZ(i, pos.getZ(i) + Math.sin(t * Math.PI) * arch * 0.65);
+        pos.setY(i, pos.getY(i) - t * t * arch);
+      }
+      geo.computeVertexNormals();
+      const blade = new THREE.Mesh(geo, matMain);
+      blade.castShadow = true;
+      blade.receiveShadow = true;
+      group.add(blade);
+      if (matQuill) {
+        group.add(makeTube([
+          [0, 0, 0.004],
+          [length * 0.5, -arch * 0.25, arch * 0.65 + 0.004],
+          [length * 0.94, -arch * 0.88, 0.004],
+        ], 0.0032, 10, 6, matQuill));
+      }
+      return group;
+    }
+
+    // ==================== 5. PBR 材质库 ====================
+    const matFrame = new THREE.MeshPhysicalMaterial({
+      color: '#0d9488', metalness: 0.58, roughness: 0.16, clearcoat: 1.0, clearcoatRoughness: 0.08,
+    });
+    const matChrome = new THREE.MeshStandardMaterial({ color: '#f8fafc', metalness: 0.96, roughness: 0.10 });
+    const matDarkMetal = new THREE.MeshStandardMaterial({ color: '#273244', metalness: 0.82, roughness: 0.28 });
+    const matTire = new THREE.MeshStandardMaterial({ color: '#18181b', roughness: 0.86, metalness: 0.05 });
+    const matWhitewall = new THREE.MeshStandardMaterial({ color: '#fdf3dc', roughness: 0.68 });
+    const matLeather = new THREE.MeshPhysicalMaterial({ color: '#783214', roughness: 0.46, metalness: 0.05, clearcoat: 0.28 });
+    const matBrass = new THREE.MeshStandardMaterial({ color: '#f59e0b', metalness: 0.90, roughness: 0.16 });
+    const matWicker = new THREE.MeshStandardMaterial({ color: '#c27828', roughness: 0.84 });
+    const matWickerDark = new THREE.MeshStandardMaterial({ color: '#8c4f14', roughness: 0.88 });
+    const matCable = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.50 });
+    const matFeather = new THREE.MeshPhysicalMaterial({
+      color: '#f2ede2', roughness: 0.68, bumpMap: featherBump, bumpScale: 0.007,
+      sheen: 0.65, sheenRoughness: 0.52, sheenColor: new THREE.Color('#fde68a'),
+    });
+    const matFeatherSoft = new THREE.MeshPhysicalMaterial({
+      color: '#efece3', roughness: 0.68, bumpMap: featherBump, bumpScale: 0.005,
+      sheen: 0.6, sheenColor: new THREE.Color('#e2e8f0'),
+    });
+    const matWingMid = new THREE.MeshStandardMaterial({ color: '#8b99ab', roughness: 0.66 });
+    const matWingTip = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.70 });
+    const matQuill = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.42 });
+    const matBeakTop = new THREE.MeshPhysicalMaterial({ color: '#f59e0b', roughness: 0.26, clearcoat: 0.58, clearcoatRoughness: 0.18 });
+    const matPouch = new THREE.MeshPhysicalMaterial({
+      color: '#fb923c', roughness: 0.38, transmission: 0.15, thickness: 0.55,
+      sheen: 0.62, sheenColor: new THREE.Color('#ffedd5'), side: THREE.DoubleSide,
+    });
+    const matEyeRing = new THREE.MeshStandardMaterial({ color: '#fde68a', roughness: 0.60 });
+    const matFeet = new THREE.MeshStandardMaterial({ color: '#e85d10', roughness: 0.44 });
+    const matWeb = new THREE.MeshPhysicalMaterial({ color: '#fb923c', roughness: 0.48, transmission: 0.14, thickness: 0.1 });
+    const matScarf = new THREE.MeshPhysicalMaterial({
+      color: '#dc2626', roughness: 0.72, sheen: 0.6, sheenColor: new THREE.Color('#fca5a5'),
+    });
+    const matFishBody = new THREE.MeshPhysicalMaterial({ color: '#60a5fa', metalness: 0.68, roughness: 0.14, clearcoat: 0.95 });
+
+    // ==================== 6. 复古曲面巡航自行车（精确贴地 y = 0） ====================
+    const WHEEL_R = 0.52;
+    const TIRE_TUBE_R = 0.054;
+    const bikeRig = new THREE.Group();
+    bikeRig.position.y = TIRE_TUBE_R; // 路面顶面精确在 y = 0.0
+    scene.add(bikeRig);
+
+    const REAR_X = -0.84;
+    const FRONT_X = 0.90;
+    const BB_POS = new THREE.Vector3(-0.08, 0.51, 0);
+
+    function createDetailedWheel(isRear) {
+      const wg = new THREE.Group();
+      const tire = new THREE.Mesh(new THREE.TorusGeometry(WHEEL_R, TIRE_TUBE_R, 24, 56), matTire);
+      tire.castShadow = true;
+      tire.receiveShadow = true;
+      wg.add(tire);
+
+      for (const side of [-1, 1]) {
+        const wall = new THREE.Mesh(new THREE.TorusGeometry(WHEEL_R - 0.014, 0.022, 12, 56), matWhitewall);
+        wall.position.z = side * 0.036;
+        wall.scale.set(1, 1, 0.35);
+        wg.add(wall);
+      }
+      wg.add(new THREE.Mesh(new THREE.TorusGeometry(WHEEL_R - 0.050, 0.020, 16, 56), matChrome));
+
+      const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.055, 8), matBrass);
+      valve.position.set(0, -(WHEEL_R - 0.085), 0);
+      wg.add(valve);
+
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.135, 20), matChrome);
+      hub.rotation.x = Math.PI / 2;
+      wg.add(hub);
+      for (const side of [-1, 1]) {
+        const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.012, 20), matChrome);
+        flange.rotation.x = Math.PI / 2;
+        flange.position.z = side * 0.044;
+        wg.add(flange);
+        const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.02, 6), matDarkMetal);
+        nut.rotation.x = Math.PI / 2;
+        nut.position.z = side * 0.075;
+        wg.add(nut);
+      }
+      if (isRear) {
+        const cog = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.014, 18), matDarkMetal);
+        cog.rotation.x = Math.PI / 2;
+        cog.position.z = 0.068;
+        wg.add(cog);
+      }
+      for (let i = 0; i < 16; i++) {
+        const a1 = (i / 16) * Math.PI * 2;
+        const a2 = a1 + 0.24;
+        const side = i % 2 === 0 ? 1 : -1;
+        const pStart = new THREE.Vector3(Math.cos(a1) * 0.048, Math.sin(a1) * 0.048, side * 0.044);
+        const pEnd = new THREE.Vector3(Math.cos(a2) * (WHEEL_R - 0.055), Math.sin(a2) * (WHEEL_R - 0.055), 0);
+        const dir = new THREE.Vector3().subVectors(pEnd, pStart);
+        const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, dir.length(), 6), matChrome);
+        spoke.position.copy(pStart).addScaledVector(dir, 0.5);
+        spoke.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+        wg.add(spoke);
+      }
+      return wg;
+    }
+
+    const rearWheel = createDetailedWheel(true);
+    rearWheel.position.set(REAR_X, WHEEL_R, 0);
+    bikeRig.add(rearWheel);
+
+    const frontWheel = createDetailedWheel(false);
+    frontWheel.position.set(FRONT_X, WHEEL_R, 0);
+    bikeRig.add(frontWheel);
+
+    function createFenderWithStays(cx, radius, arc, rotZ, stayAngles) {
+      const fg = new THREE.Group();
+      fg.position.set(cx, WHEEL_R, 0);
+      const fender = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.032, 14, 40, arc), matFrame);
+      fender.rotation.z = rotZ;
+      fender.scale.set(1, 1, 1.85);
+      fender.castShadow = true;
+      fg.add(fender);
+      for (const ang of stayAngles) {
+        for (const side of [-1, 1]) {
+          fg.add(makeTube([[0, 0, side * 0.068], [Math.cos(ang) * radius, Math.sin(ang) * radius, side * 0.055]], 0.0055, 8, 6, matChrome));
+        }
+      }
+      return fg;
+    }
+    bikeRig.add(createFenderWithStays(REAR_X, WHEEL_R + 0.066, Math.PI * 0.78, Math.PI * 0.16, [Math.PI * 0.22, Math.PI * 0.85]));
+    bikeRig.add(createFenderWithStays(FRONT_X, WHEEL_R + 0.066, Math.PI * 0.64, Math.PI * 0.24, [Math.PI * 0.82]));
+
+    // 后货架 + 尾灯
+    const rackGroup = new THREE.Group();
+    rackGroup.add(makeTube([[-0.26, 1.13, 0.08], [-0.88, 1.15, 0.11], [-1.32, 1.13, 0.11], [-1.32, 1.13, -0.11], [-0.88, 1.15, -0.11], [-0.26, 1.13, -0.08]], 0.011, 40, 8, matChrome));
+    for (const side of [-1, 1]) {
+      rackGroup.add(makeTube([[REAR_X, WHEEL_R, side * 0.072], [-1.08, 0.84, side * 0.10], [-1.26, 1.13, side * 0.11]], 0.009, 14, 8, matChrome));
+    }
+    const tailLight = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.026, 0.032, 0.04, 16),
+      new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#dc2626', emissiveIntensity: 0.9, roughness: 0.18 })
+    );
+    tailLight.rotation.z = Math.PI / 2;
+    tailLight.position.set(-1.34, 1.12, 0);
+    rackGroup.add(tailLight);
+    bikeRig.add(rackGroup);
+
+    // 车架 + 坐管 + 头管
+    bikeRig.add(makeTube([[-0.08, 0.51, 0], [-0.20, 0.89, 0], [-0.29, 1.21, 0]], 0.027, 28, 14, matFrame));
+    bikeRig.add(makeTube([[0.65, 1.16, 0], [0.36, 1.17, 0], [0.08, 1.04, 0], [-0.23, 1.02, 0]], 0.023, 36, 14, matFrame));
+    bikeRig.add(makeTube([[0.67, 1.06, 0], [0.42, 0.80, 0], [0.16, 0.59, 0], [-0.08, 0.51, 0]], 0.028, 36, 14, matFrame));
+    for (const side of [-1, 1]) {
+      bikeRig.add(makeTube([[-0.08, 0.51, side * 0.042], [-0.46, 0.49, side * 0.08], [REAR_X, WHEEL_R, side * 0.072]], 0.016, 24, 10, matFrame));
+      bikeRig.add(makeTube([[-0.25, 1.11, side * 0.032], [-0.56, 0.87, side * 0.075], [REAR_X, WHEEL_R, side * 0.072]], 0.014, 24, 10, matFrame));
+    }
+    bikeRig.add(makeTube([[0.63, 1.25, 0], [0.69, 1.00, 0]], 0.031, 16, 14, matFrame));
+    const headsetTop = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.03, 18), matChrome);
+    headsetTop.position.set(0.63, 1.25, 0);
+    headsetTop.rotation.z = 0.24;
+    bikeRig.add(headsetTop);
+    for (const side of [-1, 1]) {
+      bikeRig.add(makeTube([[0.69, 1.02, side * 0.042], [0.77, 0.78, side * 0.07], [FRONT_X, WHEEL_R, side * 0.072]], 0.017, 24, 12, matFrame));
+    }
+    bikeRig.add(makeTube([[-0.29, 1.20, 0], [-0.31, 1.28, 0]], 0.018, 10, 12, matChrome));
+    const seatClamp = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.035, 16), matChrome);
+    seatClamp.position.set(-0.29, 1.20, 0);
+    seatClamp.rotation.z = 0.28;
+    bikeRig.add(seatClamp);
+
+    // 链条 + 链罩 + 刹车
+    bikeRig.add(makeTube([[BB_POS.x, BB_POS.y + 0.135, 0.078], [REAR_X, WHEEL_R + 0.062, 0.068]], 0.008, 16, 8, matDarkMetal));
+    bikeRig.add(makeTube([[BB_POS.x, BB_POS.y - 0.135, 0.078], [REAR_X, WHEEL_R - 0.062, 0.068]], 0.008, 16, 8, matDarkMetal));
+
+    const guardShape = new THREE.Shape();
+    guardShape.absarc(0, 0, 0.165, -Math.PI * 0.12, Math.PI * 0.62, false);
+    guardShape.lineTo(REAR_X - BB_POS.x, 0.088);
+    guardShape.absarc(REAR_X - BB_POS.x, 0, 0.088, Math.PI * 0.5, -Math.PI * 0.25, true);
+    guardShape.lineTo(0.05, -0.05);
+    guardShape.closePath();
+    const chainGuard = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(guardShape, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 3 }),
+      matFrame
+    );
+    chainGuard.position.set(BB_POS.x, BB_POS.y, 0.085);
+    chainGuard.castShadow = true;
+    bikeRig.add(chainGuard);
+
+    const frontBrake = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.011, 8, 16, Math.PI), matDarkMetal);
+    frontBrake.position.set(0.73, 0.99, 0);
+    frontBrake.rotation.y = Math.PI / 2;
+    bikeRig.add(frontBrake);
+    bikeRig.add(makeTube([[0.48, 1.49, 0.26], [0.64, 1.38, 0.16], [0.74, 1.15, 0.08], [0.73, 1.02, 0.02]], 0.0055, 24, 8, matCable));
+    bikeRig.add(makeTube([[0.48, 1.49, -0.26], [0.62, 1.36, -0.15], [0.46, 1.12, -0.05], [-0.15, 1.03, -0.04], [-0.55, 0.95, -0.04]], 0.0055, 32, 8, matCable));
+
+    // 车把 + 握把 + 铃铛 + 车灯
+    bikeRig.add(makeTube([[0.63, 1.24, 0], [0.58, 1.48, 0]], 0.020, 14, 12, matChrome));
+    bikeRig.add(makeTube([[0.39, 1.50, -0.35], [0.52, 1.53, -0.22], [0.58, 1.48, 0], [0.52, 1.53, 0.22], [0.39, 1.50, 0.35]], 0.016, 44, 12, matChrome));
+    for (const side of [-1, 1]) {
+      bikeRig.add(makeTube([[0.45, 1.51, side * 0.29], [0.38, 1.49, side * 0.36]], 0.023, 12, 12, matLeather));
+      bikeRig.add(makeTube([[0.48, 1.49, side * 0.26], [0.42, 1.45, side * 0.32]], 0.007, 8, 8, matChrome));
+    }
+    const bellGroup = new THREE.Group();
+    bellGroup.position.set(0.51, 1.55, 0.20);
+    bellGroup.add(new THREE.Mesh(new THREE.SphereGeometry(0.040, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), matBrass));
+    bellGroup.add(new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.012, 20), matDarkMetal));
+    bikeRig.add(bellGroup);
+
+    const lampGroup = new THREE.Group();
+    lampGroup.position.set(0.77, 1.15, 0);
+    const lampBody = new THREE.Mesh(new THREE.LatheGeometry([
+      new THREE.Vector2(0.001, -0.085), new THREE.Vector2(0.052, -0.05),
+      new THREE.Vector2(0.068, 0.015), new THREE.Vector2(0.072, 0.06),
+    ], 22), matChrome);
+    lampBody.rotation.z = -Math.PI / 2;
+    lampGroup.add(lampBody);
+    const lampLens = new THREE.Mesh(
+      new THREE.SphereGeometry(0.064, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.45),
+      new THREE.MeshStandardMaterial({ color: '#fef08a', emissive: '#fde047', emissiveIntensity: 1.0, roughness: 0.08 })
+    );
+    lampLens.rotation.z = -Math.PI / 2;
+    lampLens.position.x = 0.055;
+    lampGroup.add(lampLens);
+    bikeRig.add(lampGroup);
+
+    // 编织车篮 + 银蓝小鱼
+    const basketGroup = new THREE.Group();
+    basketGroup.position.set(0.84, 1.30, 0);
+    const basketBase = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.135, 0.02, 20), matWickerDark);
+    basketBase.scale.set(0.82, 1, 1.16);
+    basketBase.position.y = -0.14;
+    basketGroup.add(basketBase);
+    for (let i = 0; i < 8; i++) {
+      const u = i / 7;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.145 + u * 0.055, 0.014, 8, 28), i % 2 === 0 ? matWicker : matWickerDark);
+      ring.rotation.x = Math.PI / 2;
+      ring.scale.set(0.82, 1.16, 1);
+      ring.position.y = -0.13 + u * 0.27;
+      ring.castShadow = true;
+      basketGroup.add(ring);
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      basketGroup.add(makeTube([
+        [Math.cos(a) * 0.14 * 0.82, -0.14, Math.sin(a) * 0.14 * 1.16],
+        [Math.cos(a) * 0.20 * 0.82, 0.14, Math.sin(a) * 0.20 * 1.16],
+      ], 0.0085, 6, 6, matWickerDark));
+    }
+    const basketRim = new THREE.Mesh(new THREE.TorusGeometry(0.202, 0.018, 12, 32), matLeather);
+    basketRim.rotation.x = Math.PI / 2;
+    basketRim.scale.set(0.82, 1.16, 1);
+    basketRim.position.y = 0.145;
+    basketGroup.add(basketRim);
+    for (const side of [-1, 1]) {
+      basketGroup.add(makeTube([[-0.16, 0.14, side * 0.11], [-0.27, 0.21, side * 0.13]], 0.012, 8, 8, matLeather));
+    }
+
+    function makeDetailedFish() {
+      const fg = new THREE.Group();
+      const fBody = new THREE.Mesh(new THREE.LatheGeometry([
+        new THREE.Vector2(0.001, -0.15), new THREE.Vector2(0.022, -0.10),
+        new THREE.Vector2(0.048, -0.01), new THREE.Vector2(0.052, 0.06),
+        new THREE.Vector2(0.036, 0.11), new THREE.Vector2(0.001, 0.15),
+      ], 18), matFishBody);
+      fBody.scale.set(0.48, 1, 1);
+      fg.add(fBody);
+      const tShape = new THREE.Shape();
+      tShape.moveTo(0, 0);
+      tShape.quadraticCurveTo(0.055, -0.05, 0.072, -0.10);
+      tShape.quadraticCurveTo(0, -0.045, -0.072, -0.10);
+      tShape.quadraticCurveTo(-0.055, -0.05, 0, 0);
+      const tail = new THREE.Mesh(new THREE.ExtrudeGeometry(tShape, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2 }), matFishBody);
+      tail.position.set(0, -0.135, -0.004);
+      fg.add(tail);
+      for (const s of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.011, 10, 8), new THREE.MeshBasicMaterial({ color: '#0f172a' }));
+        eye.position.set(s * 0.022, 0.095, 0.018);
+        fg.add(eye);
+      }
+      return fg;
+    }
+    const fish1 = makeDetailedFish();
+    fish1.position.set(0.03, 0.14, 0.07);
+    fish1.rotation.set(0.22, 0.45, -0.32);
+    basketGroup.add(fish1);
+    const fish2 = makeDetailedFish();
+    fish2.position.set(-0.02, 0.12, -0.07);
+    fish2.rotation.set(-0.18, -0.55, 0.36);
+    fish2.scale.setScalar(0.86);
+    basketGroup.add(fish2);
+    bikeRig.add(basketGroup);
+
+    // 复古真皮车座 + 螺旋避震簧 + 铆钉
+    const saddleGroup = new THREE.Group();
+    saddleGroup.position.set(-0.31, 1.29, 0);
+    const saddleShape = new THREE.Shape();
+    saddleShape.moveTo(0.19, 0);
+    saddleShape.bezierCurveTo(0.19, 0.045, 0.05, 0.068, -0.06, 0.125);
+    saddleShape.bezierCurveTo(-0.18, 0.165, -0.22, 0.075, -0.22, 0);
+    saddleShape.bezierCurveTo(-0.22, -0.075, -0.18, -0.165, -0.06, -0.125);
+    saddleShape.bezierCurveTo(0.05, -0.068, 0.19, -0.045, 0.19, 0);
+    const saddle = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(saddleShape, { depth: 0.034, bevelEnabled: true, bevelThickness: 0.020, bevelSize: 0.018, bevelSegments: 6 }),
+      matLeather
+    );
+    saddle.rotation.x = -Math.PI / 2;
+    saddle.castShadow = true;
+    saddleGroup.add(saddle);
+    for (let i = -2; i <= 2; i++) {
+      const a = (i / 2) * 0.72;
+      const rivet = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 10, 8), matBrass);
+      rivet.position.set(-0.19 + Math.abs(i) * 0.015, 0.052, Math.sin(a) * 0.105);
+      saddleGroup.add(rivet);
+    }
+    for (const side of [-1, 1]) {
+      const spring = makeSpring(0.025, 0.082, 4, 0.0055, matChrome);
+      spring.position.set(-0.13, -0.080, side * 0.076);
+      saddleGroup.add(spring);
+    }
+    bikeRig.add(saddleGroup);
+
+    // 牙盘、曲柄与踏板
+    const crankGroup = new THREE.Group();
+    crankGroup.position.copy(BB_POS);
+    bikeRig.add(crankGroup);
+    const ringOuter = new THREE.Mesh(new THREE.TorusGeometry(0.138, 0.012, 10, 32), matChrome);
+    ringOuter.position.z = 0.080;
+    crankGroup.add(ringOuter);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const armSpoke = new THREE.Mesh(new THREE.CapsuleGeometry(0.010, 0.12, 6, 8), matChrome);
+      armSpoke.position.set(Math.cos(a) * 0.068, Math.sin(a) * 0.068, 0.080);
+      armSpoke.rotation.z = a - Math.PI / 2;
+      crankGroup.add(armSpoke);
+    }
+
+    const CRANK_LEN = 0.21;
+    const PEDAL_Z = 0.188;
+    const pedalLeftPivot = new THREE.Group();
+    const pedalRightPivot = new THREE.Group();
+    function buildCrankAndPedal(side, pivot) {
+      const dir = side === 1 ? 1 : -1;
+      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.015, CRANK_LEN, 8, 12), matChrome);
+      arm.position.set(0, dir * CRANK_LEN * 0.5, side * 0.112);
+      crankGroup.add(arm);
+      pivot.position.set(0, dir * CRANK_LEN, side * PEDAL_Z);
+      const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.14, 10), matChrome);
+      axle.rotation.x = Math.PI / 2;
+      axle.position.z = -side * 0.032;
+      pivot.add(axle);
+      pivot.add(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.028, 0.095), matTire));
+      pivot.add(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.014, 0.099), matBrass));
+      crankGroup.add(pivot);
+    }
+    buildCrankAndPedal(1, pedalRightPivot);
+    buildCrankAndPedal(-1, pedalLeftPivot);
+
+    // ==================== 7. 一体无缝连续曲面 3D 鹈鹕（躯干+脖颈单网格无缝融合！） ====================
+    // 屁股精准压在车座顶面 (y=1.345)，杜绝悬空与分离！
+    const pelicanGroup = new THREE.Group();
+    pelicanGroup.position.set(-0.29, 1.36, 0);
+    bikeRig.add(pelicanGroup);
+
+    const pelicanBodyPivot = new THREE.Group();
+    pelicanGroup.add(pelicanBodyPivot);
+
+    // 7.1 单一连续脊柱放样网格：尾根 -> 饱满躯干 -> 丰满前胸 -> 自然收窄的 S 型长颈 -> 枕骨颈端（彻底消除身体与脖子的拼接缝！）
+    const spineCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.46, 0.10, 0),  // u=0.00 尾根
+      new THREE.Vector3(-0.22, 0.19, 0),  // u=0.18 臀部（稳稳压在车座上）
+      new THREE.Vector3(0.04, 0.25, 0),   // u=0.36 躯干中段
+      new THREE.Vector3(0.25, 0.36, 0),   // u=0.52 丰满胸脯
+      new THREE.Vector3(0.39, 0.54, 0),   // u=0.68 颈根自然拐弯
+      new THREE.Vector3(0.36, 0.80, 0),   // u=0.84 优雅 S 颈中段
+      new THREE.Vector3(0.44, 1.09, 0),   // u=1.00 头颈衔接处
+    ]);
+
+    function smooth01(x) {
+      const t = THREE.MathUtils.clamp(x, 0, 1);
+      return t * t * (3 - 2 * t);
+    }
+
+    const unifiedRings = [];
+    const uSteps = 56, uSegs = 28;
+    const rightVec = new THREE.Vector3(0, 0, 1); // 水平锁死 Z 轴，零扭转平行标架！
+
+    for (let i = 0; i <= uSteps; i++) {
+      const u = i / uSteps;
+      const pt = spineCurve.getPointAt(u);
+      const tan = spineCurve.getTangentAt(u).normalize();
+      const upVec = new THREE.Vector3().crossVectors(rightVec, tan).normalize();
+
+      // 连续平滑截面积曲线：躯干饱满包覆车座，u=0.44..0.68 平滑过度到纤长脖颈，零折痕零拼缝！
+      const tailIn = Math.pow(smooth01(u / 0.16), 0.72);
+      const bodyEnvelope = tailIn * (1.0 - smooth01((u - 0.38) / 0.28));
+      const neckWeight = smooth01((u - 0.36) / 0.26);
+      const neckR = 0.104 - 0.014 * Math.sin(THREE.MathUtils.clamp((u - 0.62) / 0.35, 0, 1) * Math.PI) + smooth01((u - 0.88) / 0.12) * 0.016;
+
+      // 躯干与颈部 C² 连续混合
+      const halfW = Math.max(0.012, bodyEnvelope * 0.285 + neckWeight * neckR);
+      const topH = Math.max(0.012, bodyEnvelope * 0.235 + neckWeight * (neckR * 1.04));
+      // 胸腹略饱满、下垂稳稳覆盖车座
+      const chestBulge = Math.sin(THREE.MathUtils.clamp(u / 0.56, 0, 1) * Math.PI) * 0.055;
+      const botH = Math.max(0.012, bodyEnvelope * (0.275 + chestBulge) + neckWeight * (neckR * 1.04));
+
+      const ring = [];
+      for (let j = 0; j < uSegs; j++) {
+        const a = (j / uSegs) * Math.PI * 2;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const h = sa >= 0 ? topH : botH;
+        const v = new THREE.Vector3()
+          .copy(pt)
+          .addScaledVector(rightVec, ca * halfW)
+          .addScaledVector(upVec, sa * h);
+        ring.push(v);
+      }
+      unifiedRings.push(ring);
+    }
+    pelicanBodyPivot.add(buildLoftedMesh(unifiedRings, true, matFeather));
+
+    // 7.2 9 片分层弧形尾羽
+    const tailGroup = new THREE.Group();
+    tailGroup.position.set(-0.42, 0.10, 0);
+    for (let i = -4; i <= 4; i++) {
+      const absI = Math.abs(i);
+      const matF = absI >= 3 ? matWingTip : (absI === 2 ? matWingMid : matFeather);
+      const f = makeFeatherBlade(0.36 - absI * 0.025, 0.072, 0.042, matF, matQuill);
+      f.rotation.y = Math.PI + i * 0.13;
+      f.rotation.z = -0.22 + absI * 0.03;
+      f.position.set(-0.02, absI * 0.008, i * 0.024);
+      tailGroup.add(f);
+    }
+    pelicanBodyPivot.add(tailGroup);
+
+    // 7.3 丝滑双圈红围巾（自然贴合一体脖颈中下段）
+    const scarfRing1 = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.030, 16, 32), matScarf);
+    scarfRing1.position.set(0.385, 0.62, 0);
+    scarfRing1.rotation.set(Math.PI * 0.52, 0.10, 0);
+    scarfRing1.castShadow = true;
+    pelicanBodyPivot.add(scarfRing1);
+
+    const scarfRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.128, 0.026, 16, 32), matScarf);
+    scarfRing2.position.set(0.38, 0.57, 0);
+    scarfRing2.rotation.set(Math.PI * 0.48, -0.06, 0);
+    pelicanBodyPivot.add(scarfRing2);
+
+    const scarfTailGeo = new THREE.PlaneGeometry(0.62, 0.105, 28, 4);
+    scarfTailGeo.translate(-0.31, 0, 0);
+    const scarfOrigY = new Float32Array(scarfTailGeo.attributes.position.count);
+    for (let i = 0; i < scarfOrigY.length; i++) scarfOrigY[i] = scarfTailGeo.attributes.position.getY(i);
+    const scarfTail = new THREE.Mesh(scarfTailGeo, new THREE.MeshPhysicalMaterial({
+      color: '#dc2626', roughness: 0.72, side: THREE.DoubleSide,
+    }));
+    scarfTail.position.set(0.30, 0.60, 0.06);
+    scarfTail.castShadow = true;
+    pelicanBodyPivot.add(scarfTail);
+
+    // 7.4 雕塑鸟头 + 闭合渐变上喙 + 闭合饱满大喉囊（无缝衔接一体颈顶）
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0.45, 1.11, 0);
+    pelicanBodyPivot.add(headGroup);
+
+    const headRings = [];
+    const hSteps = 26, hSegs = 26;
+    for (let i = 0; i <= hSteps; i++) {
+      const u = i / hSteps; // 0 = 后脑(-0.19), 1 = 喙根(+0.18)
+      const x = -0.19 + u * 0.37;
+      const env = Math.sin(Math.pow(u, 0.76) * Math.PI);
+      const halfW = Math.max(0.012, env * 0.142 * (1 - 0.36 * u) + (u > 0.85 ? 0.056 * (u - 0.85) / 0.15 : 0));
+      const topY = 0.02 + Math.max(0.01, env * 0.152 * (1 - 0.42 * Math.pow(u, 1.4))) + (u > 0.8 ? 0.044 * (u - 0.8) / 0.2 : 0);
+      const botY = -0.02 - Math.max(0.01, env * 0.138 * (1 - 0.42 * u));
+      const ring = [];
+      for (let j = 0; j < hSegs; j++) {
+        const a = (j / hSegs) * Math.PI * 2;
+        const cz = Math.cos(a) * halfW;
+        const sa = Math.sin(a);
+        ring.push(new THREE.Vector3(x, sa >= 0 ? topY * sa : botY * (-sa), cz));
+      }
+      headRings.push(ring);
+    }
+    headGroup.add(buildLoftedMesh(headRings, true, matFeather));
+
+    for (let i = 0; i < 5; i++) {
+      const crest = makeFeatherBlade(0.19 - i * 0.018, 0.040, 0.045, matFeather, null);
+      crest.position.set(-0.09 - i * 0.022, 0.125 - i * 0.024, (i % 2 - 0.5) * 0.014);
+      crest.rotation.y = Math.PI;
+      crest.rotation.z = -0.32 + i * 0.15;
+      headGroup.add(crest);
+    }
+
+    function createSeamlessUpperBeak() {
+      const rings = [];
+      const steps = 32, segs = 22;
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const x = u * 0.74;
+        const halfW = 0.072 * (1 - 0.86 * Math.pow(u, 1.15));
+        const hookDrop = Math.pow(Math.max(0, (u - 0.86) / 0.14), 2.2) * 0.068;
+        const topY = 0.068 * (1 - 0.72 * Math.pow(u, 1.1)) - hookDrop;
+        const botY = -0.004 - hookDrop * 1.08;
+        const ring = [];
+        for (let j = 0; j < segs; j++) {
+          const a = (j / segs) * Math.PI * 2;
+          const cz = Math.cos(a) * halfW;
+          const sa = Math.sin(a);
+          const cy = sa >= 0 ? botY + (topY - botY) * Math.pow(sa, 0.78) : botY + sa * 0.008;
+          ring.push(new THREE.Vector3(x, cy, cz));
+        }
+        rings.push(ring);
+      }
+      const matGrad = new THREE.MeshPhysicalMaterial({
+        vertexColors: true, roughness: 0.24, clearcoat: 0.58, clearcoatRoughness: 0.18,
+      });
+      const mesh = buildLoftedMesh(rings, true, matGrad);
+      const pos = mesh.geometry.attributes.position;
+      const colors = new Float32Array(pos.count * 3);
+      const cBase = new THREE.Color('#f59e0b');
+      const cTip = new THREE.Color('#dc2626');
+      const cTmp = new THREE.Color();
+      for (let i = 0; i < pos.count; i++) {
+        const u = THREE.MathUtils.clamp(pos.getX(i) / 0.74, 0, 1);
+        cTmp.copy(cBase).lerp(cTip, THREE.MathUtils.smoothstep(u, 0.82, 0.96));
+        colors[i * 3] = cTmp.r; colors[i * 3 + 1] = cTmp.g; colors[i * 3 + 2] = cTmp.b;
+      }
+      mesh.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      return mesh;
+    }
+    const upperBeak = createSeamlessUpperBeak();
+    upperBeak.position.set(0.145, 0.008, 0);
+    headGroup.add(upperBeak);
+
+    const jawGroup = new THREE.Group();
+    jawGroup.position.set(0.145, -0.002, 0);
+    headGroup.add(jawGroup);
+
+    const jawRimPts = [];
+    for (let i = 0; i <= 24; i++) {
+      const s = (i / 24) * 2 - 1;
+      const u = 1 - Math.abs(s);
+      jawRimPts.push([Math.pow(u, 0.82) * 0.67, -0.008 - u * 0.008, s * 0.068 * Math.pow(1 - u * 0.88, 0.65)]);
+    }
+    jawGroup.add(makeTube(jawRimPts, 0.011, 32, 10, matBeakTop));
+
+    const pouchRings = [];
+    const pSteps = 26, pSegs = 24;
+    for (let i = 0; i <= pSteps; i++) {
+      const u = i / pSteps;
+      const x = u * 0.665;
+      const rimW = 0.066 * (1 - 0.88 * Math.pow(u, 1.2));
+      const sag = Math.sin(Math.pow(u, 0.72) * Math.PI) * 0.245;
+      const bellyW = rimW * (1 + Math.sin(u * Math.PI) * 0.48);
+      const ring = [];
+      for (let j = 0; j < pSegs; j++) {
+        const a = (j / pSegs) * Math.PI * 2;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        if (sa >= 0) {
+          ring.push(new THREE.Vector3(x, -0.012 - (1 - Math.abs(ca)) * 0.018, ca * rimW * 0.92));
+        } else {
+          const depth = -sa;
+          const pleat = Math.sin(u * Math.PI * 9) * 0.0035 * depth * Math.sin(u * Math.PI);
+          ring.push(new THREE.Vector3(x, -0.012 - depth * sag - pleat, ca * (rimW + (bellyW - rimW) * depth)));
+        }
+      }
+      pouchRings.push(ring);
+    }
+    jawGroup.add(buildLoftedMesh(pouchRings, true, matPouch));
+
+    const eyes = [];
+    for (const side of [-1, 1]) {
+      const eyeGroup = new THREE.Group();
+      eyeGroup.position.set(0.055, 0.048, side * 0.106);
+      const skinRing = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.011, 10, 22), matEyeRing);
+      skinRing.rotation.y = side * 0.25;
+      eyeGroup.add(skinRing);
+      eyeGroup.add(new THREE.Mesh(new THREE.SphereGeometry(0.038, 18, 14), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.14 })));
+      const iris = new THREE.Mesh(new THREE.SphereGeometry(0.025, 16, 12), new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.10 }));
+      iris.position.set(0.016, 0.002, side * 0.016);
+      eyeGroup.add(iris);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.015, 14, 10), new THREE.MeshStandardMaterial({ color: '#020617', roughness: 0.04 }));
+      pupil.position.set(0.028, 0.003, side * 0.023);
+      eyeGroup.add(pupil);
+      const glint = new THREE.Mesh(new THREE.SphereGeometry(0.0075, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+      glint.position.set(0.035, 0.014, side * 0.028);
+      eyeGroup.add(glint);
+      headGroup.add(eyeGroup);
+      eyes.push(eyeGroup);
+    }
+
+    // 7.5 翼根内嵌肩部的无缝流线双翼 + 11 片分层飞羽
+    function createSeamlessWing(side) {
+      const wg = new THREE.Group();
+      // 略微往躯干内侧缩进，让翼根无缝长在背肩肌肉里
+      wg.position.set(0.10, 0.34, side * 0.215);
+
+      const wRings = [];
+      const spanSteps = 18, chordSegs = 20;
+      for (let i = 0; i <= spanSteps; i++) {
+        const u = i / spanSteps;
+        const cx = -0.05 + u * 0.49;
+        const cy = 0.01 - u * 0.15 + Math.sin(u * Math.PI) * 0.04;
+        const cz = side * (u < 0.15 ? -0.02 + u * 0.28 : 0.02 + Math.sin(u * Math.PI * 0.78) * 0.075);
+        const rootTaper = smooth01(u / 0.16);
+        const chord = (0.24 * (1 - 0.54 * Math.pow(u, 1.25))) * (0.65 + 0.35 * rootTaper);
+        const thick = (0.058 * (1 - 0.65 * Math.pow(u, 1.1))) * (0.60 + 0.40 * rootTaper);
+        const ring = [];
+        for (let j = 0; j < chordSegs; j++) {
+          const a = (j / chordSegs) * Math.PI * 2;
+          const lx = Math.cos(a) * chord * 0.5;
+          const ly = Math.sin(a) * thick * (Math.sin(a) > 0 ? 1.0 : 0.48);
+          ring.push(new THREE.Vector3(cx + lx * 0.35, cy + lx * 0.85, cz + side * ly));
+        }
+        wRings.push(ring);
+      }
+      wg.add(buildLoftedMesh(wRings, true, matFeather));
+
+      for (let i = 0; i < 5; i++) {
+        const u = i / 4;
+        const cov = makeFeatherBlade(0.30 + u * 0.08, 0.088, 0.036, i >= 3 ? matFeatherSoft : matFeather, matQuill);
+        cov.position.set(0.05 + u * 0.16, 0.02 - u * 0.08, side * (0.068 - u * 0.005));
+        cov.rotation.set(side * 0.08, -side * (0.06 + u * 0.05), -0.18 - u * 0.22);
+        wg.add(cov);
+      }
+      for (let i = 0; i < 6; i++) {
+        const u = i / 5;
+        const matF = i <= 2 ? matWingTip : (i === 3 ? matWingMid : matFeatherSoft);
+        const prim = makeFeatherBlade(0.45 - u * 0.08, 0.078, 0.052, matF, matQuill);
+        prim.position.set(0.24 - u * 0.05, -0.05 - u * 0.07, side * (0.038 - i * 0.004));
+        prim.rotation.set(side * 0.12, -side * (0.14 - u * 0.05), -0.24 - u * 0.26);
+        wg.add(prim);
+      }
+      wg.rotation.set(side * 0.20, -side * 0.18, -0.18);
+      return wg;
+    }
+    const wingRight = createSeamlessWing(1);
+    const wingLeft = createSeamlessWing(-1);
+    pelicanBodyPivot.add(wingRight);
+    pelicanBodyPivot.add(wingLeft);
+
+    // 7.6 髋关节直接长在鹈鹕骨盆两侧（绝不与身体分离！随身体自然律动 + 精确 2-Bone IK 踩踏板）
+    const THIGH_LEN = 0.56;
+    const SHIN_LEN = 0.58;
+
+    function createConnectedLeg() {
+      const thighPivot = new THREE.Group();
+
+      // 圆润饱满的羽绒大腿根（上端深深嵌进躯干下腹两侧，平滑收窄到胫骨，零分离零棱角！）
+      const drumstick = new THREE.Mesh(new THREE.LatheGeometry([
+        new THREE.Vector2(0.028, -0.26),
+        new THREE.Vector2(0.048, -0.18),
+        new THREE.Vector2(0.092, -0.06),
+        new THREE.Vector2(0.118, 0.04),
+        new THREE.Vector2(0.105, 0.12),
+        new THREE.Vector2(0.001, 0.16),
+      ], 22), matFeather);
+      drumstick.castShadow = true;
+      thighPivot.add(drumstick);
+
+      // 渐细肌感上腿骨
+      const upperLeg = new THREE.Mesh(new THREE.LatheGeometry([
+        new THREE.Vector2(0.023, -THIGH_LEN),
+        new THREE.Vector2(0.020, -THIGH_LEN * 0.68),
+        new THREE.Vector2(0.029, -0.24),
+        new THREE.Vector2(0.024, -0.14),
+      ], 16), matFeet);
+      upperLeg.castShadow = true;
+      thighPivot.add(upperLeg);
+
+      const kneePivot = new THREE.Group();
+      kneePivot.position.y = -THIGH_LEN;
+      thighPivot.add(kneePivot);
+
+      const kneeBone = new THREE.Mesh(new THREE.LatheGeometry([
+        new THREE.Vector2(0.021, -0.036),
+        new THREE.Vector2(0.034, 0.0),
+        new THREE.Vector2(0.025, 0.036),
+      ], 14), matFeet);
+      kneePivot.add(kneeBone);
+
+      // 纤细跗跖骨小腿
+      const shinMesh = new THREE.Mesh(new THREE.LatheGeometry([
+        new THREE.Vector2(0.023, -SHIN_LEN),
+        new THREE.Vector2(0.016, -SHIN_LEN * 0.72),
+        new THREE.Vector2(0.017, -SHIN_LEN * 0.30),
+        new THREE.Vector2(0.025, -0.02),
+      ], 16), matFeet);
+      shinMesh.castShadow = true;
+      kneePivot.add(shinMesh);
+
+      const footPivot = new THREE.Group();
+      footPivot.position.y = -SHIN_LEN;
+      const toeAngles = [-0.42, 0, 0.42];
+      const toeLens = [0.15, 0.175, 0.15];
+      toeAngles.forEach((ang, idx) => {
+        const len = toeLens[idx];
+        footPivot.add(makeTube([
+          [0, 0.008, 0],
+          [Math.cos(ang) * len * 0.55, 0.014, Math.sin(ang) * len * 0.55],
+          [Math.cos(ang) * len, 0.005, Math.sin(ang) * len],
+        ], 0.012, 10, 8, matFeet));
+      });
+      const webShape = new THREE.Shape();
+      webShape.moveTo(0, 0);
+      webShape.lineTo(Math.cos(-0.42) * 0.145, Math.sin(-0.42) * 0.145);
+      webShape.quadraticCurveTo(0.13, -0.022, 0.168, 0);
+      webShape.quadraticCurveTo(0.13, 0.022, Math.cos(0.42) * 0.145, Math.sin(0.42) * 0.145);
+      webShape.closePath();
+      const webMesh = new THREE.Mesh(
+        new THREE.ExtrudeGeometry(webShape, { depth: 0.007, bevelEnabled: true, bevelThickness: 0.0025, bevelSize: 0.0025, bevelSegments: 2 }),
+        matWeb
+      );
+      webMesh.rotation.x = -Math.PI / 2;
+      webMesh.position.y = 0.004;
+      footPivot.add(webMesh);
+
+      kneePivot.add(footPivot);
+      return { thighPivot, kneePivot, footPivot };
+    }
+
+    // 髋关节直接挂在 bikeRig 上对应躯干下腹两侧 (y=1.44，刚好嵌在鹈鹕躯干内，随 bob 同步起伏！)
+    const HIP_BASE_X = -0.25;
+    const HIP_BASE_Y = 1.44;
+    const legRight = createConnectedLeg();
+    legRight.thighPivot.position.set(HIP_BASE_X, HIP_BASE_Y, 0.175);
+    bikeRig.add(legRight.thighPivot);
+
+    const legLeft = createConnectedLeg();
+    legLeft.thighPivot.position.set(HIP_BASE_X, HIP_BASE_Y, -0.175);
+    bikeRig.add(legLeft.thighPivot);
+
+    function solveLegIK(leg, hipPos, targetPos) {
+      const dx = targetPos.x - hipPos.x;
+      const dy = targetPos.y - hipPos.y;
+      let dist = Math.hypot(dx, dy);
+      const maxD = THIGH_LEN + SHIN_LEN - 0.015;
+      const minD = Math.abs(THIGH_LEN - SHIN_LEN) + 0.02;
+      dist = Math.max(minD, Math.min(maxD, dist));
+
+      const baseAngle = Math.atan2(dx, -dy);
+      const cosHip = (THIGH_LEN * THIGH_LEN + dist * dist - SHIN_LEN * SHIN_LEN) / (2 * THIGH_LEN * dist);
+      const hipOffset = Math.acos(THREE.MathUtils.clamp(cosHip, -1, 1));
+      const cosKnee = (THIGH_LEN * THIGH_LEN + SHIN_LEN * SHIN_LEN - dist * dist) / (2 * THIGH_LEN * SHIN_LEN);
+      const kneeInner = Math.acos(THREE.MathUtils.clamp(cosKnee, -1, 1));
+
+      const thighAngle = baseAngle + hipOffset;
+      const kneeAngle = -(Math.PI - kneeInner);
+
+      leg.thighPivot.rotation.z = thighAngle;
+      leg.kneePivot.rotation.z = kneeAngle;
+      leg.footPivot.rotation.z = -(thighAngle + kneeAngle);
+    }
+
+    // ==================== 8. 照片级真实海滨环境（PBR 沥青/风纹沙滩 + GLSL 波光海面 + 木桩绳栏 + 雾气云 + 远岛） ====================
+    // 8.1 风纹沙滩（从公路旁向海边自然缓坡入水，彻底杜绝海浪波谷露底穿帮！）
+    const beachGeo = new THREE.PlaneGeometry(240, 110, 1, 36);
+    beachGeo.rotateX(-Math.PI / 2);
+    const bPos = beachGeo.attributes.position;
+    for (let i = 0; i < bPos.count; i++) {
+      const z = bPos.getZ(i);
+      // z > -5 保持平坦略低于路面，z < -5 向深海自然缓坡下沉为海底
+      let y = -0.025;
+      if (z < -5.5) {
+        y = -0.025 - Math.min(3.5, Math.pow((-z - 5.5) * 0.14, 1.35));
+      }
+      bPos.setY(i, y);
+    }
+    beachGeo.computeVertexNormals();
+    const beach = new THREE.Mesh(
+      beachGeo,
+      new THREE.MeshStandardMaterial({
+        map: sandTex.map,
+        bumpMap: sandTex.bump,
+        bumpScale: 0.035,
+        roughness: 0.90,
+        metalness: 0.02,
+      })
+    );
+    beach.position.set(0, 0, -18);
+    beach.receiveShadow = true;
+    scene.add(beach);
+
+    // 8.2 颗粒沥青海滨公路（路面顶面精确位于 y = 0.0）
+    const road = new THREE.Mesh(
+      new THREE.BoxGeometry(220, 0.05, 3.4),
+      new THREE.MeshStandardMaterial({
+        map: asphaltTex.map,
+        bumpMap: asphaltTex.bump,
+        bumpScale: 0.022,
+        roughness: 0.82,
+        metalness: 0.05,
+      })
+    );
+    road.position.set(0, -0.025, 0);
+    road.receiveShadow = true;
+    scene.add(road);
+
+    // 分段风化混凝土路缘石
+    const curbMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', bumpMap: asphaltTex.bump, bumpScale: 0.015, roughness: 0.82 });
+    for (const side of [-1, 1]) {
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(220, 0.11, 0.20), curbMat);
+      curb.position.set(0, 0.025, side * 1.78);
+      curb.receiveShadow = true;
+      curb.castShadow = true;
+      scene.add(curb);
+    }
+
+    // 滚动道路黄虚线
+    const dashes = [];
+    const dashGeo = new THREE.BoxGeometry(1.18, 0.006, 0.11);
+    const dashMat = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.65 });
+    for (let i = -15; i <= 15; i++) {
+      const d = new THREE.Mesh(dashGeo, dashMat);
+      d.position.set(i * 3.0, 0.002, 0);
+      d.receiveShadow = true;
+      scene.add(d);
+      dashes.push(d);
+    }
+
+    // 8.3 海滨风化木桩 + 下垂麻绳护栏（极大提升实景层次感！）
+    const fencePosts = [];
+    const matWood = new THREE.MeshStandardMaterial({ color: '#785a40', bumpMap: asphaltTex.bump, bumpScale: 0.03, roughness: 0.90 });
+    const matRope = new THREE.MeshStandardMaterial({ color: '#d6bc8e', roughness: 0.95 });
+    const FENCE_SPAN = 4.2;
+    const FENCE_COUNT = 22;
+    for (let i = 0; i < FENCE_COUNT; i++) {
+      const fg = new THREE.Group();
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.082, 0.92, 10), matWood);
+      post.position.y = 0.44;
+      post.castShadow = true;
+      post.receiveShadow = true;
+      fg.add(post);
+      // 下垂双道海滨麻绳
+      for (const h of [0.74, 0.44]) {
+        fg.add(makeTube([
+          [0, h, 0],
+          [FENCE_SPAN * 0.5, h - 0.15, 0],
+          [FENCE_SPAN, h, 0],
+        ], 0.018, 14, 6, matRope));
+      }
+      fg.position.set((i - FENCE_COUNT / 2) * FENCE_SPAN, 0, -2.55);
+      scene.add(fg);
+      fencePosts.push(fg);
+    }
+
+    // 8.4 自定义 GLSL 动态波光海面（实时海浪法线 + 菲涅耳天光反射 + 阳光碎金波光 + 海岸白浪！）
+    const oceanUniforms = {
+      uTime: { value: 0 },
+      uSunDir: { value: skyUniforms.sunDir.value.clone() },
+      uSunColor: { value: new THREE.Color('#fff5cc') },
+      uShallowColor: { value: new THREE.Color('#14b8a6') },
+      uDeepColor: { value: new THREE.Color('#035388') },
+      uSkyColor: { value: new THREE.Color('#bae6fd') },
+      uFogColor: { value: new THREE.Color('#d9edf7') },
+      uFogDensity: { value: 0.0082 },
+    };
+
+    const oceanMat = new THREE.ShaderMaterial({
+      uniforms: oceanUniforms,
+      transparent: true,
+      vertexShader: `
+        uniform float uTime;
+        varying vec3 vWorldPos;
+        varying float vWave;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          float w = sin(wp.x * 0.35 + uTime * 1.4) * 0.08
+                  + cos(wp.z * 0.55 - uTime * 1.8) * 0.06;
+          wp.y += w * smoothstep(-6.8, -14.0, wp.z);
+          vWave = w;
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunColor;
+        uniform vec3 uShallowColor;
+        uniform vec3 uDeepColor;
+        uniform vec3 uSkyColor;
+        uniform vec3 uFogColor;
+        uniform float uFogDensity;
+        varying vec3 vWorldPos;
+        varying float vWave;
+
+        float hash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+        }
+        float noise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+                     mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+
+        void main() {
+          vec2 p = vWorldPos.xz;
+          // 双层流动碎浪涟漪计算扰动法线
+          float n1 = noise(p * 0.55 + vec2(uTime * 0.55, uTime * 0.28));
+          float n2 = noise(p * 1.35 + vec2(-uTime * 0.42, uTime * 0.65));
+          float n3 = noise(p * 3.10 + vec2(uTime * 0.90, -uTime * 0.50));
+          vec3 N = normalize(vec3((n1 - 0.5) * 0.35 + (n2 - 0.5) * 0.22 + (n3 - 0.5) * 0.12, 1.0, (n2 - 0.5) * 0.38 + (n3 - 0.5) * 0.14));
+
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          vec3 L = normalize(uSunDir);
+          vec3 H = normalize(L + V);
+
+          // 浅海翡翠绿 -> 深海蔚蓝渐变
+          float shoreDist = clamp((-vWorldPos.z - 6.8) / 28.0, 0.0, 1.0);
+          vec3 waterCol = mix(uShallowColor, uDeepColor, pow(shoreDist, 0.68));
+
+          // 菲涅耳天光反射
+          float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.6);
+          waterCol = mix(waterCol, uSkyColor, clamp(fresnel * 0.72, 0.0, 0.75));
+
+          // 水面闪烁阳光碎金高光
+          float spec = pow(max(dot(N, H), 0.0), 140.0) * 1.85 + pow(max(dot(N, H), 0.0), 28.0) * 0.25;
+          waterCol += uSunColor * spec;
+
+          // 动态拍岸白色浪花带
+          float surfWave = sin(vWorldPos.z * 2.4 + uTime * 2.2 + n1 * 3.2) * 0.5 + 0.5;
+          float shoreFoam = smoothstep(2.4, 0.0, -vWorldPos.z - 6.8) * smoothstep(0.35, 0.78, surfWave + n2 * 0.35);
+          waterCol = mix(waterCol, vec3(0.96, 0.99, 1.0), clamp(shoreFoam * 0.9, 0.0, 0.92));
+
+          // 岸边柔和半透明过渡到湿沙滩
+          float alpha = smoothstep(0.0, 0.9, -vWorldPos.z - 6.6);
+
+          // 指数大气雾融合远方海平线
+          float dist = length(cameraPosition - vWorldPos);
+          float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
+          waterCol = mix(waterCol, uFogColor, clamp(fogFactor, 0.0, 1.0));
+
+          gl_FragColor = vec4(waterCol, alpha);
+        }
+      `,
+    });
+
+    const ocean = new THREE.Mesh(new THREE.PlaneGeometry(280, 130, 90, 40), oceanMat);
+    ocean.rotation.x = -Math.PI / 2;
+    ocean.position.set(0, -0.08, -71.5);
+    scene.add(ocean);
+
+    // 远景绵延薄雾海岸山脉剪影（自然多峰连绵轮廓）
+    const islandMat = new THREE.MeshStandardMaterial({ color: '#58899c', roughness: 0.96 });
+    function makeCoastalRange(centerX, z, spanW, maxH, seed) {
+      const shape = new THREE.Shape();
+      shape.moveTo(-spanW * 0.5, -2);
+      const steps = 48;
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const x = (u - 0.5) * spanW;
+        const env = Math.sin(u * Math.PI);
+        const ridge = (Math.sin(u * 9.5 + seed) * 0.35 + Math.sin(u * 21.0 - seed * 1.4) * 0.16 + Math.cos(u * 5.2 + seed * 0.7) * 0.45 + 0.85) * 0.55;
+        const y = Math.max(-0.5, env * env * maxH * ridge);
+        shape.lineTo(x, y);
+      }
+      shape.lineTo(spanW * 0.5, -2);
+      shape.closePath();
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: 8, bevelEnabled: true, bevelThickness: 3.5, bevelSize: 2.5, bevelSegments: 3 });
+      const m = new THREE.Mesh(geo, islandMat);
+      m.position.set(centerX, -0.5, z);
+      scene.add(m);
+    }
+    makeCoastalRange(-38, -88, 68, 10.5, 1.2);
+    makeCoastalRange(36, -96, 84, 13.5, 3.8);
+
+    // 8.5 真·羽状复叶椰子树（带风吹微摆）
+    const props = [];
+    const matTrunk = new THREE.MeshStandardMaterial({ color: '#7c4a21', bumpMap: asphaltTex.bump, bumpScale: 0.04, roughness: 0.90 });
+    const matRachis = new THREE.MeshStandardMaterial({ color: '#3f6212', roughness: 0.72 });
+    const matLeaflet = new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.54, side: THREE.DoubleSide });
+    const matCoconut = new THREE.MeshStandardMaterial({ color: '#451a03', roughness: 0.78 });
+
+    const leafletGeo = (() => {
+      const geo = new THREE.BufferGeometry();
+      const verts = [], indices = [];
+      const segs = 6;
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        const len = t * 0.60;
+        const w = Math.sin(Math.pow(t, 0.65) * Math.PI) * 0.052;
+        const drop = -t * t * 0.25;
+        verts.push(len, drop - 0.008, -w, len, drop + 0.012, 0, len, drop - 0.008, w);
+      }
+      for (let i = 0; i < segs; i++) {
+        const b = i * 3, n = (i + 1) * 3;
+        indices.push(b, b + 1, n, b + 1, n + 1, n, b + 1, b + 2, n + 1, b + 2, n + 2, n + 1);
+      }
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    })();
+
+    function makePinnateFrond(length = 1.95) {
+      const fg = new THREE.Group();
+      const spineCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(length * 0.35, 0.34, 0),
+        new THREE.Vector3(length * 0.72, 0.18, 0),
+        new THREE.Vector3(length, -0.46, 0),
+      ]);
+      fg.add(new THREE.Mesh(new THREE.TubeGeometry(spineCurve, 14, 0.022, 6, false), matRachis));
+      const pairs = 11;
+      for (let i = 1; i <= pairs; i++) {
+        const u = 0.14 + (i / (pairs + 1)) * 0.82;
+        const pt = spineCurve.getPointAt(u);
+        const tan = spineCurve.getTangentAt(u);
+        const sc = Math.sin(u * Math.PI) * 0.95 + 0.25;
+        for (const side of [-1, 1]) {
+          const lf = new THREE.Mesh(leafletGeo, matLeaflet);
+          lf.position.copy(pt);
+          lf.scale.setScalar(sc);
+          lf.rotation.y = side * (Math.PI * 0.36 + u * 0.22);
+          lf.rotation.z = Math.atan2(tan.y, tan.x) * 0.5 - 0.15;
+          lf.castShadow = true;
+          fg.add(lf);
+        }
+      }
+      return fg;
+    }
+
+    function makeDetailedPalm(x, z, scale = 1) {
+      const g = new THREE.Group();
+      const trunkCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0.22, 1.4, 0.08),
+        new THREE.Vector3(0.46, 2.7, -0.05),
+        new THREE.Vector3(0.58, 3.85, 0.04),
+      ]);
+      const tRings = [];
+      const tSteps = 22, tSegs = 12;
+      const tFrames = trunkCurve.computeFrenetFrames(tSteps, false);
+      for (let i = 0; i <= tSteps; i++) {
+        const u = i / tSteps;
+        const pt = trunkCurve.getPointAt(u);
+        const r = (0.145 * (1 - u * 0.42)) + Math.sin(u * Math.PI * 18) * 0.009;
+        const ring = [];
+        for (let j = 0; j < tSegs; j++) {
+          const a = (j / tSegs) * Math.PI * 2;
+          ring.push(new THREE.Vector3().copy(pt)
+            .addScaledVector(tFrames.normals[i], Math.cos(a) * r)
+            .addScaledVector(tFrames.binormals[i], -Math.sin(a) * r));
+        }
+        tRings.push(ring);
+      }
+      g.add(buildLoftedMesh(tRings, true, matTrunk));
+
+      const crown = new THREE.Group();
+      crown.position.set(0.58, 3.85, 0.04);
+      for (let c = 0; c < 3; c++) {
+        const ca = (c / 3) * Math.PI * 2;
+        const nut = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), matCoconut);
+        nut.scale.set(0.95, 1.15, 0.95);
+        nut.position.set(Math.cos(ca) * 0.12, -0.10, Math.sin(ca) * 0.12);
+        crown.add(nut);
+      }
+      for (let i = 0; i < 7; i++) {
+        const frond = makePinnateFrond(1.85 + (i % 2) * 0.25);
+        frond.rotation.y = (i / 7) * Math.PI * 2 + 0.2;
+        frond.rotation.z = (i % 2 === 0 ? 0.12 : -0.10);
+        crown.add(frond);
+      }
+      g.add(crown);
+      g.userData.crown = crown;
+      g.position.set(x, -0.02, z);
+      g.scale.setScalar(scale);
+      scene.add(g);
+      return g;
+    }
+
+    for (let i = -4; i <= 4; i++) {
+      props.push(makeDetailedPalm(i * 10.6 + 2.5, -4.6 - (Math.abs(i) % 2) * 1.1, 0.88 + (Math.abs(i) % 3) * 0.14));
+    }
+
+    // 8.6 真正的雾气化分层体积云（多层柔边 FBM 云雾 Sprite 簇，彻底告别实心塑料块！）
+    const clouds = [];
+    const cloudMaterials = [];
+    function makeVolumetricMistCloud(x, y, z, scale = 1) {
+      const cg = new THREE.Group();
+      const puffCount = 8;
+      for (let i = 0; i < puffCount; i++) {
+        const tex = cloudTextures[i % cloudTextures.length];
+        const isLower = i % 3 === 0;
+        const mat = new THREE.SpriteMaterial({
+          map: tex,
+          color: isLower ? '#e2eef8' : '#ffffff',
+          transparent: true,
+          opacity: isLower ? 0.42 : 0.56,
+          depthWrite: false,
+          fog: true,
+        });
+        cloudMaterials.push({ mat, isLower });
+        const sp = new THREE.Sprite(mat);
+        const spreadX = (i - (puffCount - 1) * 0.5) * 1.55;
+        const archY = Math.cos(((i / (puffCount - 1)) - 0.5) * Math.PI) * 1.05 + (isLower ? -0.35 : 0.25);
+        const spreadZ = ((i % 3) - 1) * 0.9;
+        sp.position.set(spreadX, archY, spreadZ);
+        const sx = (5.4 + (i % 3) * 1.6) * scale;
+        const sy = (3.0 + (i % 2) * 0.9) * scale;
+        sp.scale.set(sx, sy, 1);
+        cg.add(sp);
+      }
+      cg.position.set(x, y, z);
+      scene.add(cg);
+      return cg;
+    }
+
+    for (let i = 0; i < 8; i++) {
+      clouds.push(makeVolumetricMistCloud(
+        (i - 3.5) * 17,
+        9.5 + (i % 3) * 2.4,
+        -28 - (i % 3) * 14,
+        0.95 + (i % 3) * 0.35
+      ));
+    }
+
+    // ==================== 9. 交互控制与晴空/落日氛围切换 ====================
+    let speed = 1.05;
+    let camMode = 'orbit';
+    let isSunset = false;
+    let flapBoost = 0;
+    let crankAngle = 0;
+    let blinkTimer = 0;
+
+    document.getElementById('speed').addEventListener('input', e => { speed = parseFloat(e.target.value); });
+
+    document.querySelectorAll('.btn[data-cam]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.btn[data-cam]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        camMode = btn.dataset.cam;
+        controls.enabled = camMode === 'orbit';
+      });
+    });
+
+    const btnTheme = document.getElementById('btn-theme');
+    btnTheme.addEventListener('click', () => {
+      isSunset = !isSunset;
+      btnTheme.classList.toggle('active', isSunset);
+      btnTheme.textContent = isSunset ? '晴空海风' : '落日海风';
+      if (isSunset) {
+        skyUniforms.topColor.value.set('#2b2468');
+        skyUniforms.midColor.value.set('#e86f38');
+        skyUniforms.horizonColor.value.set('#fde68a');
+        skyUniforms.sunDir.value.set(-0.35, 0.14, -0.92).normalize();
+        skyUniforms.sunColor.value.set('#ffb74d');
+        scene.fog.color.set('#f5b97a');
+        oceanUniforms.uFogColor.value.set('#f5b97a');
+        oceanUniforms.uSunDir.value.copy(skyUniforms.sunDir.value);
+        oceanUniforms.uSunColor.value.set('#ffb74d');
+        oceanUniforms.uSkyColor.value.set('#fb923c');
+        oceanUniforms.uDeepColor.value.set('#1e3a5f');
+        oceanUniforms.uShallowColor.value.set('#2c7a7b');
+        sunLight.color.set('#ffdcb0');
+        sunLight.intensity = 2.05;
+        sunLight.position.set(-9, 4.8, -7);
+        hemiLight.color.set('#fed7aa');
+        hemiLight.groundColor.set('#6b2d14');
+        cloudMaterials.forEach(c => c.mat.color.set(c.isLower ? '#d98c72' : '#ffecd2'));
+      } else {
+        skyUniforms.topColor.value.set('#1d6fd6');
+        skyUniforms.midColor.value.set('#8ecae6');
+        skyUniforms.horizonColor.value.set('#fef3d6');
+        skyUniforms.sunDir.value.set(0.42, 0.34, -0.84).normalize();
+        skyUniforms.sunColor.value.set('#fff7d6');
+        scene.fog.color.set('#c8e2f0');
+        oceanUniforms.uFogColor.value.set('#c8e2f0');
+        oceanUniforms.uSunDir.value.copy(skyUniforms.sunDir.value);
+        oceanUniforms.uSunColor.value.set('#fff5cc');
+        oceanUniforms.uSkyColor.value.set('#bae6fd');
+        oceanUniforms.uDeepColor.value.set('#035388');
+        oceanUniforms.uShallowColor.value.set('#14b8a6');
+        sunLight.color.set('#fff2d6');
+        sunLight.intensity = 1.72;
+        sunLight.position.set(8.5, 11.5, 6.2);
+        hemiLight.color.set('#cde7fa');
+        hemiLight.groundColor.set('#cfa67a');
+        cloudMaterials.forEach(c => c.mat.color.set(c.isLower ? '#e2eef8' : '#ffffff'));
+      }
+      updateEnvironmentIBL();
+    });
+
+    function triggerFlap() { flapBoost = 1.0; }
+    document.getElementById('btn-flap').addEventListener('click', triggerFlap);
+
+    window.addEventListener('keydown', e => {
+      if (e.code === 'Space') { e.preventDefault(); triggerFlap(); }
+      if (e.key === 'h' || e.key === 'H') {
+        document.getElementById('hud').classList.toggle('hidden');
+        document.getElementById('controls').classList.toggle('hidden');
+        document.getElementById('tip').classList.toggle('hidden');
+      }
+    });
+
+    // ==================== 10. 主动画循环 ====================
+    const clock = new THREE.Clock();
+    const tmpRightTarget = new THREE.Vector3();
+    const tmpLeftTarget = new THREE.Vector3();
+    const desiredCamPos = new THREE.Vector3();
+    const desiredTarget = new THREE.Vector3(0.08, 1.35, 0);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+      oceanUniforms.uTime.value = t;
+
+      const angularSpeed = speed * 4.2;
+      crankAngle -= angularSpeed * dt;
+      rearWheel.rotation.z -= angularSpeed * 1.15 * dt;
+      frontWheel.rotation.z -= angularSpeed * 1.15 * dt;
+      crankGroup.rotation.z = crankAngle;
+
+      pedalRightPivot.rotation.z = -crankAngle;
+      pedalLeftPivot.rotation.z = -crankAngle;
+
+      // 身体与髋关节同步自然起伏（绝不分离！）
+      const bob = Math.sin(crankAngle * 2) * 0.020 * Math.min(speed, 1.2) + flapBoost * 0.04;
+      pelicanBodyPivot.position.y = bob;
+      pelicanBodyPivot.rotation.z = Math.sin(crankAngle) * 0.024 * Math.min(speed, 1.2);
+      pelicanBodyPivot.rotation.x = Math.cos(crankAngle) * 0.032 * Math.min(speed, 1.2);
+
+      legRight.thighPivot.position.y = HIP_BASE_Y + bob;
+      legLeft.thighPivot.position.y = HIP_BASE_Y + bob;
+
+      tmpRightTarget.set(
+        BB_POS.x - Math.sin(crankAngle) * CRANK_LEN,
+        BB_POS.y + Math.cos(crankAngle) * CRANK_LEN + 0.022,
+        0
+      );
+      tmpLeftTarget.set(
+        BB_POS.x + Math.sin(crankAngle) * CRANK_LEN,
+        BB_POS.y - Math.cos(crankAngle) * CRANK_LEN + 0.022,
+        0
+      );
+      solveLegIK(legRight, legRight.thighPivot.position, tmpRightTarget);
+      solveLegIK(legLeft, legLeft.thighPivot.position, tmpLeftTarget);
+
+      headGroup.rotation.z = Math.sin(crankAngle * 2 - 0.6) * 0.045 + flapBoost * 0.13;
+      jawGroup.rotation.z = -0.012 - Math.abs(Math.sin(t * 2.2)) * 0.042 - flapBoost * 0.22;
+
+      if (flapBoost > 0) flapBoost = Math.max(0, flapBoost - dt * 1.6);
+      const wingWave = Math.sin(t * (flapBoost > 0.05 ? 18 : 5.5)) * (0.042 + flapBoost * 0.38);
+      wingRight.rotation.x = 0.20 + wingWave;
+      wingLeft.rotation.x = -0.20 - wingWave;
+
+      blinkTimer += dt;
+      const blinkScale = (blinkTimer % 4.2) > 4.06 ? 0.12 : 1.0;
+      eyes.forEach(eye => { eye.scale.y = blinkScale; });
+
+      // 围巾丝滑波浪
+      const posAttr = scarfTailGeo.attributes.position;
+      for (let i = 0; i < posAttr.count; i++) {
+        const x = posAttr.getX(i);
+        const factor = Math.abs(x) / 0.62;
+        posAttr.setZ(i, Math.sin(t * (7 + speed * 5) + x * 11) * 0.065 * factor);
+        posAttr.setY(i, scarfOrigY[i] + Math.cos(t * (5 + speed * 4) + x * 9) * 0.032 * factor);
+      }
+      posAttr.needsUpdate = true;
+      scarfTailGeo.computeVertexNormals();
+
+      // 公路贴图 + 沙滩贴图 + 虚线 + 围栏 + 椰林 + 雾气云无缝联动前进
+      const moveDist = angularSpeed * 1.15 * (WHEEL_R + TIRE_TUBE_R) * dt;
+      asphaltTex.map.offset.x += moveDist * 0.145;
+      asphaltTex.bump.offset.x = asphaltTex.map.offset.x;
+      sandTex.map.offset.x += moveDist * 0.116;
+      sandTex.bump.offset.x = sandTex.map.offset.x;
+
+      for (const d of dashes) { d.position.x -= moveDist; if (d.position.x < -45) d.position.x += 93; }
+      for (const f of fencePosts) { f.position.x -= moveDist; if (f.position.x < -FENCE_SPAN * FENCE_COUNT * 0.5) f.position.x += FENCE_SPAN * FENCE_COUNT; }
+      for (let idx = 0; idx < props.length; idx++) {
+        const p = props[idx];
+        p.position.x -= moveDist;
+        if (p.position.x < -45) p.position.x += 95.4;
+        if (p.userData.crown) p.userData.crown.rotation.z = Math.sin(t * 1.6 + idx) * 0.035;
+      }
+      for (const c of clouds) {
+        c.position.x -= moveDist * 0.10 + dt * 0.18;
+        if (c.position.x < -68) c.position.x += 136;
+      }
+
+      if (camMode === 'side') {
+        desiredCamPos.set(0.10, 1.54, 4.75);
+        desiredTarget.set(0.08, 1.35, 0);
+        camera.position.lerp(desiredCamPos, 0.06);
+        camera.lookAt(desiredTarget);
+      } else if (camMode === 'front') {
+        desiredCamPos.set(1.55, 2.68, 1.08);
+        desiredTarget.set(0.42, 2.46, 0);
+        camera.position.lerp(desiredCamPos, 0.08);
+        camera.lookAt(desiredTarget);
+      } else if (camMode === 'cinema') {
+        const a = t * 0.40;
+        desiredCamPos.set(Math.cos(a) * 4.35, 1.88 + Math.sin(t * 0.7) * 0.40, Math.sin(a) * 4.35);
+        desiredTarget.set(0.08, 1.35, 0);
+        camera.position.lerp(desiredCamPos, 0.05);
+        camera.lookAt(desiredTarget);
+      } else {
+        controls.update();
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>

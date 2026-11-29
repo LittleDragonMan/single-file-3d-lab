@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Single-File 3D Lab · 单文件纯代码 3D 交互实验室 | 开源淘金客</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at 20% 0%, #1e293b 0%, #0b1221 55%, #060a14 100%);
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      padding: 48px 20px 72px;
+    }
+    .wrap { max-width: 1060px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 48px; }
+    .badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(251, 191, 36, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      color: #fde047;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      margin-bottom: 14px;
+    }
+    h1 { font-size: clamp(28px, 5vw, 44px); font-weight: 800; letter-spacing: -0.02em; margin-bottom: 12px; }
+    header p { color: #94a3b8; font-size: 15px; max-width: 640px; margin: 0 auto; line-height: 1.7; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 24px;
+    }
+    .card {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 18px;
+      overflow: hidden;
+      transition: transform 0.22s ease, border-color 0.22s ease;
+      display: flex;
+      flex-direction: column;
+    }
+    .card:hover { transform: translateY(-4px); border-color: rgba(251, 191, 36, 0.55); }
+    .thumb { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #0f172a; display: block; }
+    .body { padding: 20px 22px 24px; flex: 1; display: flex; flex-direction: column; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .tag {
+      font-size: 11px; font-weight: 600; color: #38bdf8;
+      background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.28);
+      padding: 2px 9px; border-radius: 999px;
+    }
+    .card h2 { font-size: 20px; margin-bottom: 8px; color: #f8fafc; }
+    .card p { font-size: 13.5px; color: #cbd5e1; line-height: 1.65; margin-bottom: 18px; flex: 1; }
+    .actions { display: flex; gap: 10px; }
+    .btn {
+      flex: 1;
+      text-align: center;
+      text-decoration: none;
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      transition: opacity 0.18s;
+    }
+    .btn-primary { background: linear-gradient(135deg, #f59e0b, #fbbf24); color: #0f172a; }
+    .btn-primary:hover { opacity: 0.9; }
+    footer { text-align: center; margin-top: 56px; color: #64748b; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="badge">◆ SINGLE-FILE 3D LAB · 开源淘金客 ◆</div>
+      <h1>单文件纯代码 3D 交互实验室</h1>
+      <p>零外部 3D 模型、零构建工具、零贴图素材——每一个交互实验都浓缩在 1 个独立 HTML 文件中，基于 Three.js 实时渲染，点开即可在线把玩。</p>
+    </header>
+
+    <main class="grid">
+      <article class="card">
+        <img class="thumb" src="assets/jelly_knife.png" alt="3D Q弹切果冻" />
+        <div class="body">
+          <div class="tags">
+            <span class="tag">实时网格切割</span>
+            <span class="tag">软体Q弹物理</span>
+            <span class="tag">Web Audio ASMR</span>
+          </div>
+          <h2>3D Q弹切果冻 · 解压物理实验室</h2>
+          <p>支持任意角度鼠标划线真实 3D 三角网格平面切割与闭合封口、体积守恒软体回弹、4 种晶莹通透口味切换与内置短视频录制。</p>
+          <div class="actions">
+            <a class="btn btn-primary" href="./slice_jelly.html">🔪 立即在线切果冻</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <img class="thumb" src="assets/pelican_preview.png" alt="3D 鹈鹕骑自行车" />
+        <div class="body">
+          <div class="tags">
+            <span class="tag">参数化放样曲面</span>
+            <span class="tag">2-Bone IK</span>
+            <span class="tag">GLSL 波光海面</span>
+          </div>
+          <h2>3D 鹈鹕骑自行车 · 海滨实景版</h2>
+          <p>躯干颈部一体无缝放样、分层羽翼、2-Bone 逆向运动学脚踏联动、雾气化体积云与自定义 GLSL 动态波光海面，支持晴空/落日切换。</p>
+          <div class="actions">
+            <a class="btn btn-primary" href="./pelican_bicycle.html">🚲 立即在线围观骑车</a>
+          </div>
+        </div>
+      </article>
+    </main>
+
+    <footer>
+      MIT License · Open-sourced by 开源淘金客 · Built with Three.js
+    </footer>
+  </div>
+</body>
+</html>

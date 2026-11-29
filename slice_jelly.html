@@ -1,0 +1,1652 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Q弹切果冻 · 纯代码实时网格切割与软体物理 | 开源淘金客</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1a1412;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      user-select: none;
+    }
+    #canvas-wrap { width: 100%; height: 100%; position: relative; cursor: crosshair; }
+    #slice-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    .hud {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      z-index: 10;
+      padding: 14px 18px;
+      border-radius: 16px;
+      background: rgba(24, 18, 16, 0.56);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #fffaf5;
+      max-width: 330px;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .hud.hidden { opacity: 0; pointer-events: none; transform: translateY(-10px); }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      color: #fbbf24;
+      background: rgba(251, 191, 36, 0.15);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    .hud h1 { font-size: 17px; font-weight: 700; margin-bottom: 4px; }
+    .hud p { font-size: 12px; color: #e2d6ce; line-height: 1.5; }
+    .stats {
+      margin-top: 8px;
+      display: flex;
+      gap: 12px;
+      font-size: 11px;
+      color: #fde68a;
+      font-weight: 600;
+    }
+
+    .tip {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      z-index: 10;
+      font-size: 11px;
+      color: rgba(255, 250, 245, 0.85);
+      background: rgba(24, 18, 16, 0.48);
+      backdrop-filter: blur(10px);
+      padding: 7px 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      transition: opacity 0.25s ease;
+    }
+    .tip.hidden { opacity: 0; pointer-events: none; }
+
+    .controls {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: rgba(24, 18, 16, 0.62);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .controls.hidden { opacity: 0; pointer-events: none; transform: translate(-50%, 16px); }
+
+    .btn {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.09);
+      color: #fffaf5;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { background: rgba(255, 255, 255, 0.20); transform: translateY(-1px); }
+    .btn.active {
+      background: linear-gradient(135deg, #f59e0b, #fbbf24);
+      color: #1c130d;
+      border-color: transparent;
+    }
+    .btn.flavor { display: inline-flex; align-items: center; gap: 5px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .divider { width: 1px; height: 18px; background: rgba(255,255,255,0.18); margin: 0 2px; }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+  <canvas id="slice-overlay"></canvas>
+
+  <div class="hud" id="hud">
+    <div class="badge">✦ 开源淘金客 · AI 3D 整活实测</div>
+    <h1>3D Q弹切果冻 · 解压物理实验室</h1>
+    <p>实时 3D 三角网格平面切割 + 闭合切面封口 + 体积守恒果冻软体震荡 + 物理折射材质与 ASMR 音效。</p>
+    <div class="stats">
+      <span id="stat-cuts">切刀次数：0</span>
+      <span id="stat-pieces">当前果冻块：1</span>
+    </div>
+  </div>
+
+  <div class="tip" id="tip">左键划过果冻一刀切 · 右键 360° 旋转 · 空格自动切一刀 · H 隐藏界面</div>
+
+  <div class="controls" id="controls">
+    <button class="btn active" id="mode-slice">🔪 切果冻</button>
+    <button class="btn" id="mode-poke">👆 戳一戳</button>
+    <button class="btn" id="btn-auto">🎬 自动连切大片</button>
+    <button class="btn" id="btn-record">🎥 录短视频</button>
+    <button class="btn" id="btn-reset">↺ 重置果冻</button>
+    <div class="divider"></div>
+    <button class="btn flavor active" data-flavor="strawberry"><span class="dot" style="background:#fb7185"></span>草莓蜜桃</button>
+    <button class="btn flavor" data-flavor="mango"><span class="dot" style="background:#fbbf24"></span>金芒布丁</button>
+    <button class="btn flavor" data-flavor="muscat"><span class="dot" style="background:#34d399"></span>青提玉露</button>
+    <button class="btn flavor" data-flavor="caramel"><span class="dot" style="background:#d97706"></span>焦糖布丁</button>
+    <div class="divider"></div>
+    <button class="btn active" id="btn-sound">🔊 音效开</button>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // ==================== 1. 场景、相机与渲染器 ====================
+    const container = document.getElementById('canvas-wrap');
+    const overlayCanvas = document.getElementById('slice-overlay');
+    const octx = overlayCanvas.getContext('2d');
+
+    function resizeOverlay() {
+      overlayCanvas.width = window.innerWidth * Math.min(window.devicePixelRatio, 2);
+      overlayCanvas.height = window.innerHeight * Math.min(window.devicePixelRatio, 2);
+      overlayCanvas.style.width = window.innerWidth + 'px';
+      overlayCanvas.style.height = window.innerHeight + 'px';
+      octx.setTransform(Math.min(window.devicePixelRatio, 2), 0, 0, Math.min(window.devicePixelRatio, 2), 0, 0);
+    }
+    resizeOverlay();
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#4a392d');
+    scene.fog = new THREE.Fog('#4a392d', 10.5, 22);
+
+    const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.05, 80);
+    camera.position.set(0.0, 2.75, 4.15);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.98;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.target.set(0, 0.48, 0);
+    controls.minDistance = 2.0;
+    controls.maxDistance = 8.0;
+    controls.maxPolarAngle = Math.PI * 0.46;
+    // 左键用于切果冻/戳果冻，右键与中键用于 360° 旋转缩放（绝不冲突！）
+    controls.mouseButtons = {
+      LEFT: null,
+      MIDDLE: THREE.MOUSE.DOLLY,
+      RIGHT: THREE.MOUSE.ROTATE,
+    };
+
+    // ==================== 2. 烘焙专业甜品摄影棚柔光箱 IBL 环境反射 ====================
+    // （这是果冻晶莹剔透、像水一样反光、不锈钢刀身泛冷光的核心秘诀！）
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    function buildStudioIBL() {
+      const envScene = new THREE.Scene();
+      envScene.background = new THREE.Color('#967f6d');
+
+      // 黄金平衡暖调咖啡厅柔光穹顶（明亮通透又不洗白盘面！）
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(20, 24, 16),
+        new THREE.MeshBasicMaterial({ color: '#a8917d', side: THREE.BackSide })
+      );
+      envScene.add(dome);
+
+      // 精控 3 块柔和窗光/柔光灯板（高光晶莹清澈，阴影层次分明）
+      const panelData = [
+        { pos: [5, 7, 5], rot: [0.6, 0.7, 0], size: [5.5, 3.4], color: '#fff7e8', mult: 2.7 },
+        { pos: [-6, 5.5, 3.5], rot: [0.5, -0.9, 0], size: [4.8, 3.0], color: '#e0f2fe', mult: 2.05 },
+        { pos: [0, 8, -6], rot: [1.1, 0, 0], size: [7.0, 2.6], color: '#fde68a', mult: 2.35 },
+      ];
+      for (const p of panelData) {
+        const col = new THREE.Color(p.color).multiplyScalar(p.mult);
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(p.size[0], p.size[1]), new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide }));
+        m.position.set(...p.pos);
+        m.lookAt(0, 0, 0);
+        envScene.add(m);
+      }
+
+      const rt = pmrem.fromScene(envScene, 0.025);
+      scene.environment = rt.texture;
+      scene.environmentIntensity = 0.86;
+    }
+    buildStudioIBL();
+
+    // 黄金平衡三点布光（果冻红润透亮 + 骨瓷盘阴影立体 + 绝不过曝）
+    const hemiLight = new THREE.HemisphereLight('#fff5e6', '#543c2e', 0.52);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight('#fff7ea', 1.92);
+    keyLight.position.set(4.5, 7.5, 4.2);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 20;
+    keyLight.shadow.camera.left = -3.8;
+    keyLight.shadow.camera.right = 3.8;
+    keyLight.shadow.camera.top = 3.8;
+    keyLight.shadow.camera.bottom = -3.8;
+    keyLight.shadow.bias = -0.0004;
+    keyLight.shadow.radius = 3.2;
+    scene.add(keyLight);
+
+    const backLight = new THREE.SpotLight('#ffedd5', 2.45, 16, Math.PI * 0.35, 0.65, 1.2);
+    backLight.position.set(-2.5, 4.2, -4.8);
+    scene.add(backLight);
+
+    // 柔和果冻内部透射焦散光
+    const causticLight = new THREE.PointLight('#fb7185', 1.05, 3.0, 2.0);
+    causticLight.position.set(0, 0.38, 0);
+    scene.add(causticLight);
+
+    // ==================== 3. 程序化实木桌面 & 金边骨瓷甜品盘 ====================
+    function createWoodTextures() {
+      const w = 1024, h = 512;
+      const cCol = document.createElement('canvas');
+      const cBump = document.createElement('canvas');
+      cCol.width = cBump.width = w;
+      cCol.height = cBump.height = h;
+      const ctxC = cCol.getContext('2d');
+      const ctxB = cBump.getContext('2d');
+      const imgC = ctxC.createImageData(w, h);
+      const imgB = ctxB.createImageData(w, h);
+
+      for (let y = 0; y < h; y++) {
+        // 木板拼接缝
+        const plankIdx = Math.floor(y / 128);
+        const seam = (y % 128) < 2 ? 0.55 : 1.0;
+        for (let x = 0; x < w; x++) {
+          const sx = x * 0.008 + plankIdx * 13.7;
+          const sy = y * 0.065;
+          const warp = Math.sin(sx * 2.2 + Math.sin(sy * 0.35) * 1.5) * 2.4;
+          const grain = Math.sin((sy + warp) * 1.8) * 0.5 + 0.5;
+          const fine = Math.sin(y * 1.4 + sx * 9.0) * 0.5 + 0.5;
+          const tone = (0.76 + grain * 0.22 + fine * 0.06) * seam * (0.94 + (plankIdx % 2) * 0.07);
+          const idx = (y * w + x) * 4;
+          imgC.data[idx] = Math.round(138 * tone);
+          imgC.data[idx + 1] = Math.round(96 * tone);
+          imgC.data[idx + 2] = Math.round(64 * tone);
+          imgC.data[idx + 3] = 255;
+
+          const bv = Math.round(110 + grain * 80 + fine * 35);
+          imgB.data[idx] = imgB.data[idx + 1] = imgB.data[idx + 2] = bv;
+          imgB.data[idx + 3] = 255;
+        }
+      }
+      ctxC.putImageData(imgC, 0, 0);
+      ctxB.putImageData(imgB, 0, 0);
+      const map = new THREE.CanvasTexture(cCol);
+      const bump = new THREE.CanvasTexture(cBump);
+      [map, bump].forEach(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2.5, 2.5); t.anisotropy = 8; });
+      map.colorSpace = THREE.SRGBColorSpace;
+      return { map, bump };
+    }
+
+    const woodTex = createWoodTextures();
+    const table = new THREE.Mesh(
+      new THREE.CylinderGeometry(16, 16, 0.25, 64),
+      new THREE.MeshPhysicalMaterial({
+        map: woodTex.map,
+        bumpMap: woodTex.bump,
+        bumpScale: 0.014,
+        roughness: 0.42,
+        clearcoat: 0.28,
+        clearcoatRoughness: 0.32,
+      })
+    );
+    table.position.y = -0.185;
+    table.receiveShadow = true;
+    scene.add(table);
+
+    // 圆形亚麻编织餐垫
+    const matLinen = new THREE.MeshStandardMaterial({ color: '#e7dfd5', roughness: 0.94, bumpMap: woodTex.bump, bumpScale: 0.008 });
+    const placemat = new THREE.Mesh(new THREE.CylinderGeometry(2.38, 2.40, 0.016, 64), matLinen);
+    placemat.position.y = -0.052;
+    placemat.receiveShadow = true;
+    scene.add(placemat);
+
+    // 高级金边骨瓷甜品盘（LatheGeometry 柔和弧形盘沿，内底精确位于 y = 0.000！）
+    const PLATE_TOP_Y = 0.0;
+    const platePts = [
+      new THREE.Vector2(0.001, -0.044),
+      new THREE.Vector2(1.05, -0.044),
+      new THREE.Vector2(1.22, -0.028),
+      new THREE.Vector2(1.52, 0.035),
+      new THREE.Vector2(1.78, 0.115),
+      new THREE.Vector2(1.86, 0.132),
+      new THREE.Vector2(1.84, 0.145),
+      new THREE.Vector2(1.72, 0.118),
+      new THREE.Vector2(1.34, 0.024),
+      new THREE.Vector2(1.06, 0.000),
+      new THREE.Vector2(0.001, 0.000),
+    ];
+    const plateMesh = new THREE.Mesh(
+      new THREE.LatheGeometry(platePts, 72),
+      new THREE.MeshPhysicalMaterial({
+        color: '#f4efe6',
+        roughness: 0.14,
+        metalness: 0.02,
+        clearcoat: 0.92,
+        clearcoatRoughness: 0.07,
+      })
+    );
+    plateMesh.receiveShadow = true;
+    plateMesh.castShadow = true;
+    scene.add(plateMesh);
+
+    // 餐盘 24K 烫金细边与内圈金线
+    const matGold = new THREE.MeshStandardMaterial({ color: '#f59e0b', metalness: 0.94, roughness: 0.14 });
+    const goldOuter = new THREE.Mesh(new THREE.TorusGeometry(1.845, 0.009, 12, 72), matGold);
+    goldOuter.rotation.x = Math.PI / 2;
+    goldOuter.position.y = 0.140;
+    scene.add(goldOuter);
+
+    const goldInner = new THREE.Mesh(new THREE.TorusGeometry(1.26, 0.0055, 10, 64), matGold);
+    goldInner.rotation.x = Math.PI / 2;
+    goldInner.position.y = 0.016;
+    scene.add(goldInner);
+
+    // 甜品叉略带香槟银质感，在奶油骨瓷盘上清晰可见
+    const forkGroup = new THREE.Group();
+    const matSteel = new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.92, roughness: 0.18 });
+    const handleCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.016, 0.65),
+      new THREE.Vector3(0, 0.012, 0.05),
+      new THREE.Vector3(0, 0.024, -0.35),
+    ]);
+    forkGroup.add(new THREE.Mesh(new THREE.TubeGeometry(handleCurve, 20, 0.022, 10, false), matSteel));
+    for (let i = -1; i <= 1; i++) {
+      const tine = new THREE.Mesh(new THREE.CapsuleGeometry(0.007, 0.24, 6, 8), matSteel);
+      tine.rotation.x = Math.PI / 2;
+      tine.position.set(i * 0.028, 0.026, -0.50);
+      forkGroup.add(tine);
+    }
+    forkGroup.position.set(2.18, -0.04, 0.15);
+    forkGroup.rotation.y = -0.18;
+    scene.add(forkGroup);
+
+    // ==================== 4. 精雕不锈钢厨师甜品刀（弯曲刀刃 + 刀颈 + 核桃木手柄与铜铆钉） ====================
+    const knifeGroup = new THREE.Group();
+    knifeGroup.visible = false;
+    scene.add(knifeGroup);
+
+    function buildChefKnife() {
+      // 流畅弯曲刀身（沿局部 -X 到 +X 展开，刀刃朝 -Y，方便沿着任意切割平面劈下！）
+      const bladeShape = new THREE.Shape();
+      bladeShape.moveTo(-1.15, 0.0);          // 刀跟
+      bladeShape.lineTo(0.85, 0.0);           // 平直刃口
+      bladeShape.quadraticCurveTo(1.28, 0.02, 1.46, 0.26); // 上翘弧形刀尖
+      bladeShape.quadraticCurveTo(1.12, 0.34, 0.35, 0.34); // 刀背微弧
+      bladeShape.lineTo(-1.15, 0.36);
+      bladeShape.closePath();
+
+      const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, {
+        depth: 0.014,
+        bevelEnabled: true,
+        bevelThickness: 0.006,
+        bevelSize: 0.005,
+        bevelSegments: 3,
+      });
+      bladeGeo.translate(0, 0, -0.007);
+      const bladeMesh = new THREE.Mesh(
+        bladeGeo,
+        new THREE.MeshPhysicalMaterial({
+          color: '#f8fafc',
+          metalness: 0.96,
+          roughness: 0.09,
+          clearcoat: 0.8,
+        })
+      );
+      bladeMesh.castShadow = true;
+      knifeGroup.add(bladeMesh);
+
+      // 亮银刀口反光刃线
+      const edgeMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(2.15, 0.012, 0.004),
+        new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 1.0, roughness: 0.03 })
+      );
+      edgeMesh.position.set(-0.08, 0.002, 0);
+      knifeGroup.add(edgeMesh);
+
+      // 不锈钢护手刀枕（Bolster）
+      const bolster = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.14, 16), matSteel);
+      bolster.rotation.z = Math.PI / 2;
+      bolster.scale.set(1.6, 1.0, 0.65);
+      bolster.position.set(-1.20, 0.24, 0);
+      knifeGroup.add(bolster);
+
+      // 人体工学胡桃木手柄 + 3 颗黄铜铆钉
+      const handlePts = [
+        new THREE.Vector3(-1.24, 0.24, 0),
+        new THREE.Vector3(-1.62, 0.26, 0),
+        new THREE.Vector3(-2.05, 0.22, 0),
+        new THREE.Vector3(-2.22, 0.19, 0),
+      ];
+      const handleMesh = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(handlePts), 24, 0.072, 16, false),
+        new THREE.MeshPhysicalMaterial({ color: '#5c3317', roughness: 0.44, clearcoat: 0.35 })
+      );
+      handleMesh.scale.set(1, 1.25, 0.68);
+      handleMesh.castShadow = true;
+      knifeGroup.add(handleMesh);
+
+      for (const rx of [-1.46, -1.74, -2.02]) {
+        const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.11, 12), matGold);
+        rivet.rotation.x = Math.PI / 2;
+        rivet.position.set(rx, 0.245, 0);
+        knifeGroup.add(rivet);
+      }
+    }
+    buildChefKnife();
+
+    // ==================== 5. Web Audio 零外链 ASMR 切果冻与 Q 弹音效引擎 ====================
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function ensureAudio() {
+      if (!soundEnabled) return null;
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playSliceSound() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      // 1) 轻柔细腻的果冻切开声（带通滤波白噪）
+      const dur = 0.22;
+      const buf = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        const env = Math.sin((i / data.length) * Math.PI);
+        data[i] = (Math.random() * 2 - 1) * env * 0.28;
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buf;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1400, now);
+      filter.frequency.exponentialRampToValueAtTime(520, now + dur);
+      filter.Q.value = 2.4;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.32, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      noise.connect(filter).connect(gain).connect(ctx.destination);
+      noise.start(now);
+
+      // 2) 软糯 Q 弹 "duang~" 低频果冻回弹音
+      playWobbleSound(0.95);
+    }
+
+    function playWobbleSound(intensity = 0.7) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      const gain = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(165 + Math.random() * 35, now);
+      osc.frequency.exponentialRampToValueAtTime(92, now + 0.42);
+
+      lfo.frequency.setValueAtTime(15, now);
+      lfoGain.gain.setValueAtTime(24 * intensity, now);
+      lfo.connect(lfoGain).connect(osc.frequency);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.18 * intensity, now + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      lfo.start(now);
+      osc.stop(now + 0.5);
+      lfo.stop(now + 0.5);
+    }
+
+    // ==================== 6. 口味配方库（高通透真实折射 PBR 参数） ====================
+    const FLAVORS = {
+      strawberry: {
+        name: '草莓蜜桃冻',
+        color: '#ff6d8d',
+        attenuationColor: '#e11d48',
+        attenuationDist: 1.65,
+        transmission: 0.89,
+        roughness: 0.04,
+        ior: 1.39,
+        thickness: 1.38,
+        sheenColor: '#fff1f2',
+        topGlazeColor: '#f43f5e',
+        caustic: '#fb7185',
+        bitColor: '#be123c',
+        dropletColor: '#fda4af',
+      },
+      mango: {
+        name: '金芒布丁冻',
+        color: '#ffb72b',
+        attenuationColor: '#ea580c',
+        attenuationDist: 1.55,
+        transmission: 0.85,
+        roughness: 0.045,
+        ior: 1.40,
+        thickness: 1.38,
+        sheenColor: '#fef9c3',
+        topGlazeColor: '#f59e0b',
+        caustic: '#fbbf24',
+        bitColor: '#c2410c',
+        dropletColor: '#fde68a',
+      },
+      muscat: {
+        name: '青提玉露冻',
+        color: '#4ade80',
+        attenuationColor: '#059669',
+        attenuationDist: 1.75,
+        transmission: 0.91,
+        roughness: 0.035,
+        ior: 1.38,
+        thickness: 1.42,
+        sheenColor: '#ecfdf5',
+        topGlazeColor: '#10b981',
+        caustic: '#34d399',
+        bitColor: '#15803d',
+        dropletColor: '#86efac',
+      },
+      caramel: {
+        name: '日式焦糖布丁',
+        color: '#fbd37a',
+        attenuationColor: '#b45309',
+        attenuationDist: 1.25,
+        transmission: 0.48,
+        roughness: 0.055,
+        ior: 1.42,
+        thickness: 1.2,
+        sheenColor: '#fffbeb',
+        topGlazeColor: '#7c2d12',
+        caustic: '#f59e0b',
+        bitColor: '#7c2d12',
+        dropletColor: '#d97706',
+      },
+    };
+    let currentFlavorKey = 'strawberry';
+
+    function makeJellyMaterial(flavorKey) {
+      const f = FLAVORS[flavorKey];
+      return new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color(f.color),
+        attenuationColor: new THREE.Color(f.attenuationColor),
+        attenuationDistance: f.attenuationDist,
+        transmission: f.transmission,
+        opacity: 1.0,
+        transparent: true,
+        roughness: f.roughness,
+        metalness: 0.0,
+        ior: f.ior,
+        thickness: f.thickness,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.03,
+        reflectivity: 0.9,
+        sheen: 0.25,
+        sheenColor: new THREE.Color(f.sheenColor),
+        vertexColors: true, // 支持顶部深色焦糖/果酱渐层！
+      });
+    }
+
+    // ==================== 7. 花瓣波浪弧面果冻模型生成（绝非方块！） ====================
+    // 构建 12 瓣优雅花瓣凹凸的日式布丁圆顶网格，带精确平滑法线与顶部果酱渐层顶点色
+    function createFlutedJellyTriangles(flavorKey) {
+      const f = FLAVORS[flavorKey];
+      const baseCol = new THREE.Color('#ffffff'); // 与材质自身颜色相乘保持纯透
+      const glazeCol = new THREE.Color(f.topGlazeColor).lerp(new THREE.Color('#ffffff'), flavorKey === 'caramel' ? 0.12 : 0.48);
+
+      const radialSegs = 60;
+      const heightSegs = 28;
+      const totalH = 1.02;
+      const flutes = 12;
+
+      function evalSurface(u, v) {
+        // u: 0 (底部 y=0) -> 1 (顶心 y=totalH)
+        // v: 0 -> 2π 绕圆周
+        const baseR = 1.02;
+        const topR = 0.62;
+        let y, r;
+
+        if (u <= 0.80) {
+          // 主体优雅收腰圆台 + 柔润底部圆角
+          const t = u / 0.80;
+          y = t * (totalH * 0.88);
+          const bottomRound = Math.sin(Math.min(t / 0.08, 1) * Math.PI * 0.5);
+          const profile = THREE.MathUtils.lerp(baseR, topR, Math.pow(t, 0.88)) + Math.sin(t * Math.PI) * 0.05;
+          // 12 瓣经典日式布丁花瓣波纹（柔和弧度，确保任何切面中心仍在内部！）
+          const fluteAmp = 0.055 * Math.sin(t * Math.PI * 0.96);
+          r = (profile + Math.cos(v * flutes) * fluteAmp) * (0.94 + 0.06 * bottomRound);
+        } else {
+          // 顶部饱满圆润弧顶（平滑收口到顶心）
+          const t = (u - 0.80) / 0.20; // 0 -> 1
+          const ang = t * Math.PI * 0.5;
+          const rimFlute = Math.cos(v * flutes) * 0.008 * (1 - t);
+          r = Math.max(0.0005, (topR + rimFlute) * Math.cos(ang));
+          y = totalH * 0.88 + Math.sin(ang) * (totalH * 0.12);
+        }
+
+        const x = Math.cos(v) * r;
+        const z = Math.sin(v) * r;
+        return new THREE.Vector3(x, y, z);
+      }
+
+      // 通过有限差分求精确朝外平滑曲面法线（pu × pv 严格朝外！）
+      function evalNormal(u, v) {
+        if (u > 0.985) return new THREE.Vector3(0, 1, 0);
+        const eps = 0.003;
+        const pu = evalSurface(Math.min(1, u + eps), v).sub(evalSurface(Math.max(0, u - eps), v));
+        const pv = evalSurface(u, v + eps).sub(evalSurface(u, v - eps));
+        const n = new THREE.Vector3().crossVectors(pu, pv).normalize();
+        if (n.lengthSq() < 0.01) n.set(0, 1, 0);
+        return n;
+      }
+
+      function evalColor(y, v) {
+        // 顶部柔和焦糖/果酱垂滴曲线（在花瓣凹槽处微微多垂下一点，超诱人！）
+        const drip = Math.sin(v * flutes * 0.5 + 0.8) * 0.045 + Math.cos(v * 5) * 0.025;
+        const blend = THREE.MathUtils.smoothstep(y + drip, totalH * 0.68, totalH * 0.86);
+        return baseCol.clone().lerp(glazeCol, blend);
+      }
+
+      const grid = [];
+      for (let i = 0; i <= heightSegs; i++) {
+        const u = i / heightSegs;
+        const row = [];
+        for (let j = 0; j < radialSegs; j++) {
+          const v = (j / radialSegs) * Math.PI * 2;
+          const pos = evalSurface(u, v);
+          const norm = evalNormal(u, v);
+          const col = evalColor(pos.y, v);
+          row.push({ pos, norm, col });
+        }
+        grid.push(row);
+      }
+
+      const tris = [];
+      // 侧面与顶部弧面
+      for (let i = 0; i < heightSegs; i++) {
+        for (let j = 0; j < radialSegs; j++) {
+          const jn = (j + 1) % radialSegs;
+          const p00 = grid[i][j];
+          const p10 = grid[i + 1][j];
+          const p11 = grid[i + 1][jn];
+          const p01 = grid[i][jn];
+          tris.push({
+            v: [p00.pos.clone(), p10.pos.clone(), p01.pos.clone()],
+            n: [p00.norm.clone(), p10.norm.clone(), p01.norm.clone()],
+            c: [p00.col.clone(), p10.col.clone(), p01.col.clone()],
+          });
+          if (i < heightSegs - 1) {
+            tris.push({
+              v: [p10.pos.clone(), p11.pos.clone(), p01.pos.clone()],
+              n: [p10.norm.clone(), p11.norm.clone(), p01.norm.clone()],
+              c: [p10.col.clone(), p11.col.clone(), p01.col.clone()],
+            });
+          }
+        }
+      }
+
+      // 闭合底面 (y = 0, 法线朝 -Y)
+      const botCenter = new THREE.Vector3(0, 0, 0);
+      const downN = new THREE.Vector3(0, -1, 0);
+      for (let j = 0; j < radialSegs; j++) {
+        const jn = (j + 1) % radialSegs;
+        const a = grid[0][j].pos.clone();
+        const b = grid[0][jn].pos.clone();
+        tris.push({
+          v: [botCenter.clone(), a, b],
+          n: [downN.clone(), downN.clone(), downN.clone()],
+          c: [baseCol.clone(), baseCol.clone(), baseCol.clone()],
+        });
+      }
+      return tris;
+    }
+
+    // ==================== 8. 精确 3D 三角网格平面切割 + 闭合封口算法 ====================
+    function splitTrianglesByPlane(tris, planeN, planeD) {
+      const EPS = 1e-5;
+      const posTris = [];
+      const negTris = [];
+      const cutEdges = []; // 收集位于切割面上的有向交线 (p1, p2)
+
+      function lerpVert(v1, v2, n1, n2, c1, c2, t) {
+        return {
+          v: new THREE.Vector3().lerpVectors(v1, v2, t),
+          n: new THREE.Vector3().lerpVectors(n1, n2, t).normalize(),
+          c: new THREE.Color().lerpColors(c1, c2, t),
+        };
+      }
+
+      for (const tri of tris) {
+        const d = [
+          tri.v[0].dot(planeN) - planeD,
+          tri.v[1].dot(planeN) - planeD,
+          tri.v[2].dot(planeN) - planeD,
+        ];
+        const side = d.map(x => (x > EPS ? 1 : (x < -EPS ? -1 : 0)));
+        const nPos = side.filter(s => s > 0).length;
+        const nNeg = side.filter(s => s < 0).length;
+
+        if (nNeg === 0) {
+          posTris.push(tri);
+          continue;
+        }
+        if (nPos === 0) {
+          negTris.push(tri);
+          continue;
+        }
+
+        // 三角形跨越切割平面：拆成 1 个孤立顶点 + 对边 2 个顶点
+        let soloIdx = -1;
+        if (nPos === 1 && nNeg === 2) {
+          soloIdx = side.indexOf(1);
+        } else if (nNeg === 1 && nPos === 2) {
+          soloIdx = side.indexOf(-1);
+        } else {
+          // 1 正 1 负 1 在平面上
+          const zeroIdx = side.indexOf(0);
+          const i1 = (zeroIdx + 1) % 3;
+          const i2 = (zeroIdx + 2) % 3;
+          const t = d[i1] / (d[i1] - d[i2]);
+          const mid = lerpVert(tri.v[i1], tri.v[i2], tri.n[i1], tri.n[i2], tri.c[i1], tri.c[i2], t);
+          const tA = {
+            v: [tri.v[zeroIdx].clone(), tri.v[i1].clone(), mid.v.clone()],
+            n: [tri.n[zeroIdx].clone(), tri.n[i1].clone(), mid.n.clone()],
+            c: [tri.c[zeroIdx].clone(), tri.c[i1].clone(), mid.c.clone()],
+          };
+          const tB = {
+            v: [tri.v[zeroIdx].clone(), mid.v.clone(), tri.v[i2].clone()],
+            n: [tri.n[zeroIdx].clone(), mid.n.clone(), tri.n[i2].clone()],
+            c: [tri.c[zeroIdx].clone(), mid.c.clone(), tri.c[i2].clone()],
+          };
+          if (side[i1] > 0) {
+            posTris.push(tA);
+            negTris.push(tB);
+            cutEdges.push([tri.v[zeroIdx].clone(), mid.v.clone(), tri.c[zeroIdx].clone(), mid.c.clone()]);
+          } else {
+            negTris.push(tA);
+            posTris.push(tB);
+            cutEdges.push([mid.v.clone(), tri.v[zeroIdx].clone(), mid.c.clone(), tri.c[zeroIdx].clone()]);
+          }
+          continue;
+        }
+
+        const i0 = soloIdx;
+        const i1 = (soloIdx + 1) % 3;
+        const i2 = (soloIdx + 2) % 3;
+        const t01 = d[i0] / (d[i0] - d[i1]);
+        const t02 = d[i0] / (d[i0] - d[i2]);
+        const p01 = lerpVert(tri.v[i0], tri.v[i1], tri.n[i0], tri.n[i1], tri.c[i0], tri.c[i1], t01);
+        const p02 = lerpVert(tri.v[i0], tri.v[i2], tri.n[i0], tri.n[i2], tri.c[i0], tri.c[i2], t02);
+
+        const soloTri = {
+          v: [tri.v[i0].clone(), p01.v.clone(), p02.v.clone()],
+          n: [tri.n[i0].clone(), p01.n.clone(), p02.n.clone()],
+          c: [tri.c[i0].clone(), p01.c.clone(), p02.c.clone()],
+        };
+        const quadTri1 = {
+          v: [p01.v.clone(), tri.v[i1].clone(), tri.v[i2].clone()],
+          n: [p01.n.clone(), tri.n[i1].clone(), tri.n[i2].clone()],
+          c: [p01.c.clone(), tri.c[i1].clone(), tri.c[i2].clone()],
+        };
+        const quadTri2 = {
+          v: [p01.v.clone(), tri.v[i2].clone(), p02.v.clone()],
+          n: [p01.n.clone(), tri.n[i2].clone(), p02.n.clone()],
+          c: [p01.c.clone(), tri.c[i2].clone(), p02.c.clone()],
+        };
+
+        if (side[i0] > 0) {
+          posTris.push(soloTri);
+          negTris.push(quadTri1, quadTri2);
+          cutEdges.push([p01.v.clone(), p02.v.clone(), p01.c.clone(), p02.c.clone()]);
+        } else {
+          negTris.push(soloTri);
+          posTris.push(quadTri1, quadTri2);
+          cutEdges.push([p02.v.clone(), p01.v.clone(), p02.c.clone(), p01.c.clone()]);
+        }
+      }
+
+      if (posTris.length < 4 || negTris.length < 4 || cutEdges.length < 3) {
+        return null; // 未有效切开
+      }
+
+      // 构建光滑晶莹的闭合切面封口（法线严格朝外！）
+      const capCenter = new THREE.Vector3();
+      const capCol = new THREE.Color(0, 0, 0);
+      for (const e of cutEdges) {
+        capCenter.add(e[0]).add(e[1]);
+        capCol.r += e[2].r + e[3].r;
+        capCol.g += e[2].g + e[3].g;
+        capCol.b += e[2].b + e[3].b;
+      }
+      capCenter.divideScalar(cutEdges.length * 2);
+      capCol.multiplyScalar(1 / (cutEdges.length * 2));
+
+      const posCapN = planeN.clone().negate();
+      const negCapN = planeN.clone();
+      const tmpE1 = new THREE.Vector3();
+      const tmpE2 = new THREE.Vector3();
+      const tmpCross = new THREE.Vector3();
+
+      for (const [p1, p2, c1, c2] of cutEdges) {
+        if (p1.distanceToSquared(p2) < 1e-9) continue;
+
+        // 正侧封口（法线朝 -planeN）
+        tmpE1.subVectors(p1, capCenter);
+        tmpE2.subVectors(p2, capCenter);
+        tmpCross.crossVectors(tmpE1, tmpE2);
+        if (tmpCross.dot(posCapN) >= 0) {
+          posTris.push({ v: [capCenter.clone(), p1.clone(), p2.clone()], n: [posCapN.clone(), posCapN.clone(), posCapN.clone()], c: [capCol.clone(), c1.clone(), c2.clone()] });
+        } else {
+          posTris.push({ v: [capCenter.clone(), p2.clone(), p1.clone()], n: [posCapN.clone(), posCapN.clone(), posCapN.clone()], c: [capCol.clone(), c2.clone(), c1.clone()] });
+        }
+
+        // 负侧封口（法线朝 +planeN）
+        if (tmpCross.dot(negCapN) >= 0) {
+          negTris.push({ v: [capCenter.clone(), p1.clone(), p2.clone()], n: [negCapN.clone(), negCapN.clone(), negCapN.clone()], c: [capCol.clone(), c1.clone(), c2.clone()] });
+        } else {
+          negTris.push({ v: [capCenter.clone(), p2.clone(), p1.clone()], n: [negCapN.clone(), negCapN.clone(), negCapN.clone()], c: [capCol.clone(), c2.clone(), c1.clone()] });
+        }
+      }
+
+      return { posTris, negTris, capCenter };
+    }
+
+    // ==================== 9. 果冻块实体（含内部悬浮果粒气泡 + 体积守恒软体 Q 弹物理！） ====================
+    const jellyPieces = [];
+    let jellyMat = makeJellyMaterial(currentFlavorKey);
+    let cutCount = 0;
+
+    function updateStats() {
+      document.getElementById('stat-cuts').textContent = `切刀次数：${cutCount}`;
+      document.getElementById('stat-pieces').textContent = `当前果冻块：${jellyPieces.length}`;
+    }
+
+    // 生成悬浮在果冻内部的小果肉粒与晶莹微气泡
+    function generateInclusions(count = 26) {
+      const list = [];
+      for (let i = 0; i < count; i++) {
+        const isBubble = i >= 10;
+        const y = 0.14 + Math.random() * 0.66;
+        const maxR = (0.76 - y * 0.32) * Math.sqrt(Math.random());
+        const a = Math.random() * Math.PI * 2;
+        list.push({
+          pos: new THREE.Vector3(Math.cos(a) * maxR, y, Math.sin(a) * maxR),
+          r: isBubble ? (0.014 + Math.random() * 0.022) : (0.042 + Math.random() * 0.036),
+          isBubble,
+          rot: new THREE.Euler(Math.random() * 3, Math.random() * 3, Math.random() * 3),
+        });
+      }
+      return list;
+    }
+
+    const bubbleMat = new THREE.MeshPhysicalMaterial({
+      color: '#ffffff', roughness: 0.05, metalness: 0.0, transmission: 0.92, ior: 1.05, transparent: true, opacity: 0.65,
+    });
+    let fruitBitMat = new THREE.MeshStandardMaterial({ color: FLAVORS[currentFlavorKey].bitColor, roughness: 0.35 });
+
+    function createJellyPiece(tris, inclusions, offsetPos = new THREE.Vector3(), initVel = new THREE.Vector3()) {
+      const count = tris.length * 3;
+      const basePos = new Float32Array(count * 3);
+      const baseNorm = new Float32Array(count * 3);
+      const colors = new Float32Array(count * 3);
+
+      let minY = Infinity, maxY = -Infinity;
+      const centroid = new THREE.Vector3();
+
+      for (let i = 0; i < tris.length; i++) {
+        const t = tris[i];
+        for (let k = 0; k < 3; k++) {
+          const idx = (i * 3 + k) * 3;
+          const v = t.v[k];
+          basePos[idx] = v.x;
+          basePos[idx + 1] = v.y;
+          basePos[idx + 2] = v.z;
+          baseNorm[idx] = t.n[k].x;
+          baseNorm[idx + 1] = t.n[k].y;
+          baseNorm[idx + 2] = t.n[k].z;
+          colors[idx] = t.c[k].r;
+          colors[idx + 1] = t.c[k].g;
+          colors[idx + 2] = t.c[k].b;
+          if (v.y < minY) minY = v.y;
+          if (v.y > maxY) maxY = v.y;
+          centroid.add(v);
+        }
+      }
+      centroid.divideScalar(count);
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(basePos), 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(baseNorm), 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+      const group = new THREE.Group();
+      group.position.copy(offsetPos);
+
+      const mesh = new THREE.Mesh(geo, jellyMat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+
+      // 挂载属于这一块的内部微气泡与果肉块
+      const incMeshes = [];
+      for (const inc of inclusions) {
+        const m = inc.isBubble
+          ? new THREE.Mesh(new THREE.SphereGeometry(inc.r, 10, 8), bubbleMat)
+          : new THREE.Mesh(new THREE.DodecahedronGeometry(inc.r, 1), fruitBitMat);
+        m.position.copy(inc.pos);
+        m.rotation.copy(inc.rot);
+        group.add(m);
+        incMeshes.push({ mesh: m, basePos: inc.pos.clone(), data: inc });
+      }
+
+      scene.add(group);
+
+      const piece = {
+        group,
+        mesh,
+        geo,
+        tris,
+        basePos,
+        baseNorm,
+        inclusions: incMeshes,
+        centroid,
+        minY,
+        height: Math.max(0.15, maxY - minY),
+        // 刚体滑移与重力落盘
+        vel: initVel.clone(),
+        // 3D Q弹软体弹簧振子状态（侧剪 + 垂直压扁拉伸 + 高频波纹！）
+        shearX: 0, shearZ: 0,
+        vShearX: 0, vShearZ: 0,
+        squash: 0, vSquash: 0,
+        rippleAmp: 0, ripplePhase: 0,
+        tiltZ: 0, tiltX: 0,
+      };
+      jellyPieces.push(piece);
+      return piece;
+    }
+
+    function excitePiece(piece, impX, impZ, squashImp, rippleImp = 0.045) {
+      piece.vShearX += impX;
+      piece.vShearZ += impZ;
+      piece.vSquash += squashImp;
+      piece.rippleAmp = Math.min(0.12, piece.rippleAmp + rippleImp);
+    }
+
+    // ==================== 10. 飞溅晶莹果汁微珠粒子 ====================
+    const droplets = [];
+    const dropletGeo = new THREE.SphereGeometry(0.022, 10, 8);
+    let dropletMat = new THREE.MeshPhysicalMaterial({
+      color: FLAVORS[currentFlavorKey].dropletColor,
+      transmission: 0.78,
+      roughness: 0.05,
+      ior: 1.38,
+      clearcoat: 1.0,
+    });
+
+    function spawnJuiceDroplets(worldCenter, cutDir) {
+      for (let i = 0; i < 16; i++) {
+        const m = new THREE.Mesh(dropletGeo, dropletMat);
+        m.scale.setScalar(0.55 + Math.random() * 0.95);
+        m.position.copy(worldCenter).add(new THREE.Vector3(
+          (Math.random() - 0.5) * 0.65,
+          0.15 + Math.random() * 0.55,
+          (Math.random() - 0.5) * 0.65
+        ));
+        scene.add(m);
+        droplets.push({
+          mesh: m,
+          vel: new THREE.Vector3(
+            (Math.random() - 0.5) * 1.8 + cutDir.x * 0.5,
+            1.4 + Math.random() * 1.9,
+            (Math.random() - 0.5) * 1.8 + cutDir.z * 0.5
+          ),
+          life: 1.0,
+        });
+      }
+    }
+
+    // ==================== 11. 重置完整花瓣果冻与换口味 ====================
+    function resetJelly() {
+      for (const p of jellyPieces) {
+        scene.remove(p.group);
+        p.geo.dispose();
+      }
+      jellyPieces.length = 0;
+      cutCount = 0;
+
+      const f = FLAVORS[currentFlavorKey];
+      jellyMat = makeJellyMaterial(currentFlavorKey);
+      fruitBitMat = new THREE.MeshStandardMaterial({ color: f.bitColor, roughness: 0.35 });
+      dropletMat.color.set(f.dropletColor);
+      causticLight.color.set(f.caustic);
+
+      const tris = createFlutedJellyTriangles(currentFlavorKey);
+      const incs = generateInclusions(26);
+      const p = createJellyPiece(tris, incs, new THREE.Vector3(0, 0.32, 0), new THREE.Vector3(0, -1.6, 0));
+      excitePiece(p, 0.35, -0.25, -2.6, 0.055);
+      updateStats();
+    }
+
+    // ==================== 12. 真实挥刀动画 + 执行 3D 网格切割 ====================
+    let activeKnifeAnim = null;
+
+    function executeWorldSlice(planePoint, planeNormal) {
+      // 限制最大果冻块数，保证始终丝滑 60FPS
+      if (jellyPieces.length >= 20) return false;
+
+      const N = planeNormal.clone().normalize();
+      const newPieces = [];
+      const toRemove = [];
+      let didSlice = false;
+      const sliceCenterAcc = new THREE.Vector3();
+      let sliceHitCount = 0;
+
+      for (const piece of jellyPieces) {
+        // 把世界切割面转换到该果冻块的局部坐标
+        const localPoint = planePoint.clone().sub(piece.group.position);
+        const localD = localPoint.dot(N);
+        const split = splitTrianglesByPlane(piece.tris, N, localD);
+        if (!split) {
+          // 没切到的块也会因盘面震动轻微晃一下！
+          excitePiece(piece, (Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 1.4, -0.8, 0.02);
+          continue;
+        }
+
+        didSlice = true;
+        toRemove.push(piece);
+        sliceCenterAcc.add(split.capCenter.clone().add(piece.group.position));
+        sliceHitCount++;
+
+        // 按切割面分配内部果肉粒与微气泡
+        const posIncs = [], negIncs = [];
+        for (const inc of piece.inclusions) {
+          const dist = inc.data.pos.dot(N) - localD;
+          if (dist > 0.03) posIncs.push(inc.data);
+          else if (dist < -0.03) negIncs.push(inc.data);
+        }
+
+        // 切开后两块顺着法线柔和滑开并剧烈 Q 弹摇晃（duang-duang-duang!）
+        const sep = 0.042;
+        const horizN = new THREE.Vector3(N.x, 0, N.z);
+        if (horizN.lengthSq() > 0.001) horizN.normalize();
+        const pushSpeed = 0.78;
+
+        const pPos = createJellyPiece(
+          split.posTris,
+          posIncs,
+          piece.group.position.clone().addScaledVector(N, sep),
+          piece.vel.clone().addScaledVector(horizN, pushSpeed).add(new THREE.Vector3(0, N.y > 0.3 ? 0.35 : 0.08, 0))
+        );
+        const pNeg = createJellyPiece(
+          split.negTris,
+          negIncs,
+          piece.group.position.clone().addScaledVector(N, -sep),
+          piece.vel.clone().addScaledVector(horizN, -pushSpeed).add(new THREE.Vector3(0, 0.06, 0))
+        );
+
+        excitePiece(pPos, horizN.x * 5.2, horizN.z * 5.2, -3.2, 0.075);
+        excitePiece(pNeg, -horizN.x * 5.2, -horizN.z * 5.2, -3.2, 0.075);
+        newPieces.push(pPos, pNeg);
+      }
+
+      if (didSlice) {
+        for (const old of toRemove) {
+          const idx = jellyPieces.indexOf(old);
+          if (idx >= 0) jellyPieces.splice(idx, 1);
+          scene.remove(old.group);
+          old.geo.dispose();
+        }
+        cutCount++;
+        updateStats();
+        playSliceSound();
+        const avgCenter = sliceCenterAcc.divideScalar(Math.max(1, sliceHitCount));
+        const tangent = new THREE.Vector3(-N.z, 0, N.x);
+        spawnJuiceDroplets(avgCenter, tangent);
+      }
+      return didSlice;
+    }
+
+    // 触发 3D 厨师刀顺着切割面丝滑下切动画（刀落到果冻中部瞬间完成真实几何分离！）
+    function triggerKnifeSlice(planePoint, planeNormal) {
+      if (activeKnifeAnim) return;
+      const N = planeNormal.clone().normalize();
+      // 刀身沿着切割面的水平切线方向摆正
+      const horizN = new THREE.Vector3(N.x, 0, N.z);
+      if (horizN.lengthSq() < 1e-4) horizN.set(1, 0, 0);
+      horizN.normalize();
+      const bladeAngle = Math.atan2(horizN.x, horizN.z); // 刀身局部 +X 沿切面展开
+
+      activeKnifeAnim = {
+        t: 0,
+        dur: 0.46,
+        sliced: false,
+        point: planePoint.clone(),
+        normal: N.clone(),
+        angleY: bladeAngle,
+        tilt: Math.asin(THREE.MathUtils.clamp(N.y, -0.55, 0.55)),
+      };
+      knifeGroup.visible = true;
+    }
+
+    // ==================== 13. 鼠标划线一刀切 & 戳一戳交互 ====================
+    let interactMode = 'slice'; // 'slice' | 'poke'
+    let isDraggingSlice = false;
+    let dragStart = null;
+    let dragCurr = null;
+    let slashTrails = [];
+
+    const raycaster = new THREE.Raycaster();
+    const ndc = new THREE.Vector2();
+
+    function screenToWorldOnJellyPlane(clientX, clientY, targetY = 0.48) {
+      ndc.set((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -targetY);
+      const out = new THREE.Vector3();
+      raycaster.ray.intersectPlane(plane, out);
+      return out;
+    }
+
+    renderer.domElement.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return; // 只响应左键
+      ensureAudio();
+      if (interactMode === 'poke') {
+        ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+        raycaster.setFromCamera(ndc, camera);
+        const meshes = jellyPieces.map(p => p.mesh);
+        const hits = raycaster.intersectObjects(meshes, false);
+        if (hits.length > 0) {
+          const hitPiece = jellyPieces.find(p => p.mesh === hits[0].object);
+          if (hitPiece) {
+            const dir = hits[0].point.clone().sub(camera.position).normalize();
+            excitePiece(hitPiece, dir.x * 6.5, dir.z * 6.5, -4.4, 0.09);
+            playWobbleSound(0.85);
+            spawnPokeRipple(hits[0].point);
+            spawnJuiceDroplets(hits[0].point, dir);
+          }
+        }
+        return;
+      }
+
+      isDraggingSlice = true;
+      dragStart = { x: e.clientX, y: e.clientY };
+      dragCurr = { x: e.clientX, y: e.clientY };
+    });
+
+    window.addEventListener('pointermove', e => {
+      if (!isDraggingSlice) return;
+      dragCurr = { x: e.clientX, y: e.clientY };
+    });
+
+    window.addEventListener('pointerup', e => {
+      if (!isDraggingSlice || e.button !== 0) return;
+      isDraggingSlice = false;
+      const dist = Math.hypot(dragCurr.x - dragStart.x, dragCurr.y - dragStart.y);
+      if (dist < 28) {
+        dragStart = dragCurr = null;
+        return;
+      }
+
+      // 将屏幕划过的线段投影到穿过果冻的 3D 切割平面！
+      const pA = screenToWorldOnJellyPlane(dragStart.x, dragStart.y, 0.48);
+      const pB = screenToWorldOnJellyPlane(dragCurr.x, dragCurr.y, 0.48);
+      if (pA && pB && pA.distanceTo(pB) > 0.08) {
+        const lineDir = pB.clone().sub(pA).normalize();
+        const mid = pA.clone().add(pB).multiplyScalar(0.5);
+        // 垂直向下切面（略带自然手切微倾角更真实）
+        const planeNormal = new THREE.Vector3(-lineDir.z, 0, lineDir.x).normalize();
+        triggerKnifeSlice(mid, planeNormal);
+        slashTrails.push({ x1: dragStart.x, y1: dragStart.y, x2: dragCurr.x, y2: dragCurr.y, alpha: 1.0 });
+      }
+      dragStart = dragCurr = null;
+    });
+
+    // ==================== 14. 一键「自动连切大片」模式（录短视频神器！） ====================
+    let autoDemoRunning = false;
+    let autoDemoTimers = [];
+
+    function stopAutoDemo() {
+      autoDemoRunning = false;
+      autoDemoTimers.forEach(id => clearTimeout(id));
+      autoDemoTimers = [];
+      document.getElementById('btn-auto').classList.remove('active');
+      document.getElementById('btn-auto').textContent = '🎬 自动连切大片';
+    }
+
+    // 点击 Q 弹波纹环（视觉直观展示“戳一下果冻”的触点反馈！）
+    const pokeRings = [];
+    const pokeRingGeo = new THREE.RingGeometry(0.06, 0.11, 32);
+    pokeRingGeo.rotateX(-Math.PI / 2);
+
+    function spawnPokeRipple(pos) {
+      const m = new THREE.Mesh(
+        pokeRingGeo,
+        new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+      );
+      m.position.copy(pos);
+      m.position.y += 0.04;
+      scene.add(m);
+      pokeRings.push({ mesh: m, life: 1.0 });
+    }
+
+    function triggerDemoPoke(impX, impZ, squashImp) {
+      for (const p of jellyPieces) {
+        excitePiece(p, impX, impZ, squashImp, 0.11);
+      }
+      playWobbleSound(0.95);
+      spawnPokeRipple(new THREE.Vector3(0, 1.02, 0));
+      spawnJuiceDroplets(new THREE.Vector3(0, 0.92, 0), new THREE.Vector3(impX * 0.2, 0, impZ * 0.2));
+    }
+
+    function startAutoDemo() {
+      if (autoDemoRunning) { stopAutoDemo(); return; }
+      ensureAudio();
+      autoDemoRunning = true;
+      document.getElementById('btn-auto').classList.add('active');
+      document.getElementById('btn-auto').textContent = '⏹ 停止演示';
+
+      resetJelly();
+      // 1) 前 2 秒：先连续两次「点击 Q 弹」展示软体果冻 Duang~Duang~ 弹性！
+      autoDemoTimers.push(setTimeout(() => { if (autoDemoRunning) triggerDemoPoke(6.4, -3.2, -5.2); }, 550));
+      autoDemoTimers.push(setTimeout(() => { if (autoDemoRunning) triggerDemoPoke(-5.8, 4.4, -5.4); }, 1450));
+
+      // 2) 中段：厨师刀连续 3 刀丝滑切开！
+      const cuts = [
+        { delay: 2450, pt: new THREE.Vector3(0.0, 0.45, 0.0),   n: new THREE.Vector3(1, 0, 0.08) },
+        { delay: 3600, pt: new THREE.Vector3(0.0, 0.45, 0.0),   n: new THREE.Vector3(0.08, 0, 1) },
+        { delay: 4750, pt: new THREE.Vector3(0.28, 0.45, 0.0),  n: new THREE.Vector3(0.75, 0, -0.66) },
+      ];
+      for (const c of cuts) {
+        autoDemoTimers.push(setTimeout(() => {
+          if (!autoDemoRunning) return;
+          triggerKnifeSlice(c.pt, c.n);
+        }, c.delay));
+      }
+
+      // 3) 结尾：切完再戳一下，让所有果冻块齐刷刷 Q 弹摇晃！
+      autoDemoTimers.push(setTimeout(() => { if (autoDemoRunning) triggerDemoPoke(4.8, 3.6, -4.4); }, 5900));
+      autoDemoTimers.push(setTimeout(() => stopAutoDemo(), 7200));
+    }
+
+    // UI 按钮绑定
+    const btnSlice = document.getElementById('mode-slice');
+    const btnPoke = document.getElementById('mode-poke');
+    btnSlice.addEventListener('click', () => {
+      interactMode = 'slice';
+      btnSlice.classList.add('active');
+      btnPoke.classList.remove('active');
+      container.style.cursor = 'crosshair';
+    });
+    btnPoke.addEventListener('click', () => {
+      interactMode = 'poke';
+      btnPoke.classList.add('active');
+      btnSlice.classList.remove('active');
+      container.style.cursor = 'pointer';
+    });
+    document.getElementById('btn-auto').addEventListener('click', startAutoDemo);
+    document.getElementById('btn-reset').addEventListener('click', () => { stopAutoDemo(); resetJelly(); playWobbleSound(0.6); });
+
+    // 一键录制 5.5 秒 60FPS 高清自动连切短视频（自动下载 WebM，可直接转 MP4 发视频号/插公众号）
+    const btnRecord = document.getElementById('btn-record');
+    btnRecord.addEventListener('click', () => {
+      if (!renderer.domElement.captureStream || typeof MediaRecorder === 'undefined') {
+        alert('当前浏览器不支持内置录制，请使用 Chrome / Edge 打开。');
+        return;
+      }
+      btnRecord.classList.add('active');
+      btnRecord.textContent = '⏺ 录制中(7.2s)...';
+      const stream = renderer.domElement.captureStream(30);
+      const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+      const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5000000 });
+      const chunks = [];
+      rec.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+      rec.onstop = () => {
+        const blob = new Blob(chunks, { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `slice_jelly_${currentFlavorKey}.webm`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        btnRecord.classList.remove('active');
+        btnRecord.textContent = '🎥 录短视频';
+      };
+      stopAutoDemo();
+      startAutoDemo();
+      rec.start();
+      setTimeout(() => rec.stop(), 7200);
+    });
+
+    // 支持 URL 参数自动换口味 / 纯净模式 / 预设切割状态（方便脚本批量出效果图）
+    const urlParams = new URLSearchParams(location.search);
+    if (urlParams.get('flavor') && FLAVORS[urlParams.get('flavor')]) {
+      currentFlavorKey = urlParams.get('flavor');
+      document.querySelectorAll('.btn.flavor').forEach(b => b.classList.toggle('active', b.dataset.flavor === currentFlavorKey));
+    }
+    if (urlParams.get('clean') === '1') {
+      document.getElementById('hud').style.display = 'none';
+      document.getElementById('controls').style.display = 'none';
+      document.getElementById('tip').style.display = 'none';
+    }
+
+    document.querySelectorAll('.btn.flavor').forEach(btn => {
+      btn.addEventListener('click', () => {
+        stopAutoDemo();
+        document.querySelectorAll('.btn.flavor').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentFlavorKey = btn.dataset.flavor;
+        resetJelly();
+        playWobbleSound(0.7);
+      });
+    });
+
+    const btnSound = document.getElementById('btn-sound');
+    btnSound.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      btnSound.classList.toggle('active', soundEnabled);
+      btnSound.textContent = soundEnabled ? '🔊 音效开' : '🔇 音效关';
+    });
+
+    window.addEventListener('keydown', e => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        const a = Math.random() * Math.PI;
+        const offset = (Math.random() - 0.5) * 0.42;
+        const n = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+        triggerKnifeSlice(n.clone().multiplyScalar(offset).setY(0.48), n);
+      }
+      if (e.key === 'h' || e.key === 'H') {
+        document.getElementById('hud').classList.toggle('hidden');
+        document.getElementById('controls').classList.toggle('hidden');
+        document.getElementById('tip').classList.toggle('hidden');
+      }
+    });
+
+    // ==================== 15. 绘制屏幕刀光辅助线 ====================
+    function drawOverlay() {
+      octx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+      if (isDraggingSlice && dragStart && dragCurr) {
+        octx.save();
+        octx.beginPath();
+        octx.moveTo(dragStart.x, dragStart.y);
+        octx.lineTo(dragCurr.x, dragCurr.y);
+        octx.strokeStyle = 'rgba(251, 191, 36, 0.9)';
+        octx.lineWidth = 2.5;
+        octx.setLineDash([7, 5]);
+        octx.stroke();
+
+        octx.fillStyle = '#fef3c7';
+        octx.beginPath();
+        octx.arc(dragStart.x, dragStart.y, 4, 0, Math.PI * 2);
+        octx.arc(dragCurr.x, dragCurr.y, 5, 0, Math.PI * 2);
+        octx.fill();
+        octx.restore();
+      }
+
+      for (let i = slashTrails.length - 1; i >= 0; i--) {
+        const s = slashTrails[i];
+        s.alpha -= 0.055;
+        if (s.alpha <= 0) { slashTrails.splice(i, 1); continue; }
+        octx.save();
+        const grad = octx.createLinearGradient(s.x1, s.y1, s.x2, s.y2);
+        grad.addColorStop(0, `rgba(255, 255, 255, 0)`);
+        grad.addColorStop(0.5, `rgba(255, 251, 235, ${s.alpha})`);
+        grad.addColorStop(1, `rgba(251, 191, 36, 0)`);
+        octx.strokeStyle = grad;
+        octx.lineWidth = 5 * s.alpha;
+        octx.lineCap = 'round';
+        octx.beginPath();
+        octx.moveTo(s.x1, s.y1);
+        octx.lineTo(s.x2, s.y2);
+        octx.stroke();
+        octx.restore();
+      }
+    }
+
+    // ==================== 16. 主渲染与软体 Q 弹物理循环 ====================
+    resetJelly();
+    if (urlParams.get('preset') === 'sliced') {
+      executeWorldSlice(new THREE.Vector3(0.0, 0.45, 0.0), new THREE.Vector3(1, 0, 0.12));
+      executeWorldSlice(new THREE.Vector3(0.0, 0.45, 0.0), new THREE.Vector3(0.12, 0, 1));
+      executeWorldSlice(new THREE.Vector3(0.28, 0.45, 0.0), new THREE.Vector3(0.75, 0, -0.66));
+    } else if (urlParams.get('preset') === 'knife') {
+      executeWorldSlice(new THREE.Vector3(0.0, 0.45, 0.0), new THREE.Vector3(1, 0, 0.08));
+      knifeGroup.visible = true;
+      knifeGroup.rotation.set(0, Math.atan2(1, 0.08), 0);
+      knifeGroup.position.set(0.02, 0.22, -0.15);
+    }
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.033);
+      const t = clock.elapsedTime;
+
+      // 1) 更新厨师刀丝滑下切动画
+      if (activeKnifeAnim) {
+        const k = activeKnifeAnim;
+        k.t += dt;
+        const u = Math.min(1, k.t / k.dur);
+        knifeGroup.rotation.set(0, k.angleY, 0);
+
+        let y, slide;
+        if (u < 0.22) {
+          // 举刀对准切口
+          const p = u / 0.22;
+          y = THREE.MathUtils.lerp(2.2, 1.25, 1 - Math.pow(1 - p, 2));
+          slide = 0.22;
+        } else if (u < 0.56) {
+          // 丝滑前推下压切穿果冻
+          const p = (u - 0.22) / 0.34;
+          const ease = p * p * (3 - 2 * p);
+          y = THREE.MathUtils.lerp(1.25, 0.03, ease);
+          slide = THREE.MathUtils.lerp(0.22, -0.35, ease);
+          if (!k.sliced && p > 0.55) {
+            k.sliced = true;
+            executeWorldSlice(k.point, k.normal);
+          }
+        } else {
+          // 优雅提刀退场
+          const p = (u - 0.56) / 0.44;
+          y = THREE.MathUtils.lerp(0.03, 2.5, p * p);
+          slide = THREE.MathUtils.lerp(-0.35, -0.55, p);
+        }
+
+        const dirX = Math.cos(k.angleY);
+        const dirZ = -Math.sin(k.angleY);
+        knifeGroup.position.set(k.point.x + dirX * slide, y, k.point.z + dirZ * slide);
+
+        if (u >= 1) {
+          activeKnifeAnim = null;
+          knifeGroup.visible = false;
+        }
+      }
+
+      // 2) 更新每一块果冻的刚体滑动 + 体积守恒软体 Q 弹震荡形变！
+      const stiffness = 135; // 弹性刚度（决定 Q 弹回弹频率）
+      const damping = 5.4;   // 柔和阻尼（让果冻多晃 2 秒超解压！）
+
+      for (const p of jellyPieces) {
+        // 刚体微滑与盘面重力落位
+        p.vel.y -= 9.8 * dt;
+        p.group.position.addScaledVector(p.vel, dt);
+
+        // 严格贴合骨瓷盘底面（绝不穿盘！）
+        const floorY = PLATE_TOP_Y - p.minY;
+        if (p.group.position.y < floorY) {
+          if (p.vel.y < -0.5) {
+            p.vSquash += p.vel.y * 1.4;
+          }
+          p.group.position.y = floorY;
+          p.vel.y = 0;
+          // 盘面湿润阻力减速
+          p.vel.x *= Math.exp(-5.5 * dt);
+          p.vel.z *= Math.exp(-5.5 * dt);
+        }
+
+        // 限制不掉出骨瓷餐盘边缘
+        const horizDist = Math.hypot(p.group.position.x + p.centroid.x, p.group.position.z + p.centroid.z);
+        if (horizDist > 1.28) {
+          const pushBack = (horizDist - 1.28) * 8.0 * dt;
+          const bx = (p.group.position.x + p.centroid.x) / horizDist;
+          const bz = (p.group.position.z + p.centroid.z) / horizDist;
+          p.group.position.x -= bx * pushBack;
+          p.group.position.z -= bz * pushBack;
+          p.vel.x *= -0.3;
+          p.vel.z *= -0.3;
+        }
+
+        // 阻尼谐振子：侧向摇摆 + 垂直压扁拉伸
+        p.vShearX += (-stiffness * p.shearX - damping * p.vShearX) * dt;
+        p.shearX += p.vShearX * dt;
+
+        p.vShearZ += (-stiffness * p.shearZ - damping * p.vShearZ) * dt;
+        p.shearZ += p.vShearZ * dt;
+
+        p.vSquash += (-stiffness * 1.35 * p.squash - damping * 1.15 * p.vSquash) * dt;
+        p.squash = THREE.MathUtils.clamp(p.squash + p.vSquash * dt, -0.32, 0.32);
+
+        p.ripplePhase += dt * 22;
+        p.rippleAmp *= Math.exp(-3.8 * dt);
+
+        // 顶点级软体果冻形变（底部紧贴盘面不动，上部 Q 弹弯曲 + 体积守恒鼓胀 + 波纹传递！）
+        const energy = Math.abs(p.shearX) + Math.abs(p.shearZ) + Math.abs(p.squash) + p.rippleAmp;
+        if (energy > 0.0004) {
+          const posAttr = p.geo.attributes.position;
+          const base = p.basePos;
+          const scaleY = 1 + p.squash;
+          const scaleXZ = 1 / Math.sqrt(Math.max(0.55, scaleY)); // 真实体积守恒！
+          const cx = p.centroid.x, cz = p.centroid.z;
+
+          for (let i = 0; i < posAttr.count; i++) {
+            const idx = i * 3;
+            const bx = base[idx], by = base[idx + 1], bz = base[idx + 2];
+            const h = THREE.MathUtils.clamp((by - p.minY) / p.height, 0, 1);
+            const bend = h * h; // 二次弹性弯曲曲线：底部锁死，顶部大幅晃动
+            const wave = Math.sin(h * Math.PI * 2.2 - p.ripplePhase) * p.rippleAmp * h;
+
+            const dx = (bx - cx) * (scaleXZ + wave * 0.6);
+            const dz = (bz - cz) * (scaleXZ + wave * 0.6);
+            const ny = p.minY + (by - p.minY) * scaleY;
+            const nx = cx + dx + p.shearX * bend * 0.42 + wave * 0.35;
+            const nz = cz + dz + p.shearZ * bend * 0.42;
+            posAttr.setXYZ(i, nx, ny, nz);
+          }
+          posAttr.needsUpdate = true;
+
+          // 内部悬浮果肉粒与微气泡同步随果冻形变晃动！
+          for (const inc of p.inclusions) {
+            const bx = inc.basePos.x, by = inc.basePos.y, bz = inc.basePos.z;
+            const h = THREE.MathUtils.clamp((by - p.minY) / p.height, 0, 1);
+            const bend = h * h;
+            const wave = Math.sin(h * Math.PI * 2.2 - p.ripplePhase) * p.rippleAmp * h;
+            inc.mesh.position.set(
+              cx + (bx - cx) * (scaleXZ + wave * 0.6) + p.shearX * bend * 0.42 + wave * 0.35,
+              p.minY + (by - p.minY) * scaleY,
+              cz + (bz - cz) * (scaleXZ + wave * 0.6) + p.shearZ * bend * 0.42
+            );
+          }
+        }
+      }
+
+      // 3) 果汁水珠粒子物理
+      for (let i = droplets.length - 1; i >= 0; i--) {
+        const d = droplets[i];
+        d.vel.y -= 9.5 * dt;
+        d.mesh.position.addScaledVector(d.vel, dt);
+        if (d.mesh.position.y < 0.02) {
+          d.mesh.position.y = 0.02;
+          d.vel.y *= -0.35;
+          d.vel.x *= 0.6;
+          d.vel.z *= 0.6;
+        }
+        d.life -= dt * 0.9;
+        d.mesh.scale.setScalar(Math.max(0.01, d.life * 0.85));
+        if (d.life <= 0) {
+          scene.remove(d.mesh);
+          droplets.splice(i, 1);
+        }
+      }
+
+      // 3.5) 点击 Q 弹扩散波纹环动画
+      for (let i = pokeRings.length - 1; i >= 0; i--) {
+        const r = pokeRings[i];
+        r.life -= dt * 2.2;
+        const s = 1 + (1 - r.life) * 4.2;
+        r.mesh.scale.set(s, 1, s);
+        r.mesh.material.opacity = Math.max(0, r.life * 0.85);
+        if (r.life <= 0) {
+          scene.remove(r.mesh);
+          r.mesh.material.dispose();
+          pokeRings.splice(i, 1);
+        }
+      }
+
+      // 自动大片演示时轻柔环绕镜头
+      if (autoDemoRunning) {
+        const a = Math.sin(t * 0.55) * 0.45;
+        camera.position.lerp(new THREE.Vector3(Math.sin(a) * 4.0, 2.65, Math.cos(a) * 4.0), 0.04);
+        camera.lookAt(0, 0.45, 0);
+      } else {
+        controls.update();
+      }
+
+      drawOverlay();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      resizeOverlay();
+    });
+
+    animate();
+  </script>
+</body>
+</html>
