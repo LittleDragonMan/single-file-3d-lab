@@ -24,6 +24,7 @@
 | **1. 3D Q弹切果冻 (`slice_jelly.html`)** | [🔪 点击在线切果冻](https://littledragonman.github.io/single-file-3d-lab/slice_jelly.html) | 实时 3D 三角网格平面切割与闭合封口、体积守恒软体 Q 弹震荡、PMREM 摄影棚物理折射、4 种口味切换、Web Audio ASMR 音效、一键录短视频 |
 | **2. 3D 鹈鹕骑自行车 (`pelican_bicycle.html`)** | [🚲 点击在线围观骑车](https://littledragonman.github.io/single-file-3d-lab/pelican_bicycle.html) | 躯干颈部一体无缝参数化放样、分层羽翼、2-Bone 逆向运动学脚踏联动、多层雾气化体积云、GLSL 动态波光海面、晴空/落日氛围切换 |
 | **3. 3D 环礁果冻 (`atoll_jelly.html`)** | [🏝️ 点击在线戳果冻海](https://littledragonman.github.io/single-file-3d-lab/atoll_jelly.html) | 等距微缩分层剖面、可交互戳波纹的透明 GLSL 果冻海、动态海底焦散、茅草水上屋与羽状椰林、盘旋水上飞机、水下小丑鱼群与扇翅魔鬼鱼、白昼/落日/蓝眼泪荧光夜 |
+| **4. 3D 瓶中沧海 (`bottle_sea.html`)** | [🍾 点击在线摇漂流瓶](https://littledragonman.github.io/single-file-3d-lab/bottle_sea.html) | 手吹光学玻璃漂流瓶与胡桃木底座、GLSL 澄澈果冻海浪与水底焦散、参数化放样双桅白帆船、红白灯塔双体积光束、雕塑小蓝鲸/魔鬼鱼/热带鱼群、可交互摇晃起浪与拔开木塞放星尘 |
 
 ---
 
@@ -68,6 +69,22 @@
 
 <p align="center">
   <img src="./assets/atoll_3modes.jpg" alt="3D 环礁果冻三套实时光影对比" width="760" />
+</p>
+
+---
+
+## 🍾 Demo 4：3D 瓶中沧海（Ocean in a Bottle 3D Diorama）
+
+<p align="center">
+  <img src="./assets/bottle_closeup.png" alt="3D 瓶中沧海贴近玻璃壁特写" width="720" />
+</p>
+
+- **Optical Hand-Blown Glass Bottle & Walnut Stand**：自定义 Fresnel 光学玻璃瓶 Shader（中心超低 alpha 保证内部清晰通透 + 边缘厚壁折射与双条棚拍柔光高光带），配胡桃木弧形底座、黄铜铭牌、颈部麻绳与暗红火漆印。
+- **Sculpted Tall Ship & Underwater Whale**：参数化放样曲面双桅木质帆船与动态迎风呼吸的缝线亚麻白帆、红白条纹圆柱灯塔（GLSL 玻璃内壁软裁切双光束）、26 对手绘羽状椰林；水下清澈呈现雕塑斑驳小蓝鲸、条纹小丑鱼/蓝黄吊鱼群、扇翅魔鬼鱼、Y 型鹿角珊瑚与实时流动焦散。
+- **Shake Slosh, Poppable Cork & Bioluminescent Night**：支持摇晃瓶身起浪、点击海面激起涟漪、点击木塞「啵」声弹出放飞星尘，一键平滑过渡 **晴昼海瓶 → 落日琥珀 → 蓝眼泪荧光夜海**，内置 15 秒电影级运镜录屏。
+
+<p align="center">
+  <img src="./assets/bottle_3modes.jpg" alt="3D 瓶中沧海三套实时光影对比" width="760" />
 </p>
 
 ---
