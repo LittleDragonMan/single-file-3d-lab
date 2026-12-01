@@ -23,6 +23,7 @@
 | :--- | :--- | :--- |
 | **1. 3D Q弹切果冻 (`slice_jelly.html`)** | [🔪 点击在线切果冻](https://littledragonman.github.io/single-file-3d-lab/slice_jelly.html) | 实时 3D 三角网格平面切割与闭合封口、体积守恒软体 Q 弹震荡、PMREM 摄影棚物理折射、4 种口味切换、Web Audio ASMR 音效、一键录短视频 |
 | **2. 3D 鹈鹕骑自行车 (`pelican_bicycle.html`)** | [🚲 点击在线围观骑车](https://littledragonman.github.io/single-file-3d-lab/pelican_bicycle.html) | 躯干颈部一体无缝参数化放样、分层羽翼、2-Bone 逆向运动学脚踏联动、多层雾气化体积云、GLSL 动态波光海面、晴空/落日氛围切换 |
+| **3. 3D 环礁果冻 (`atoll_jelly.html`)** | [🏝️ 点击在线戳果冻海](https://littledragonman.github.io/single-file-3d-lab/atoll_jelly.html) | 等距微缩分层剖面、可交互戳波纹的透明 GLSL 果冻海、动态海底焦散、茅草水上屋与羽状椰林、盘旋水上飞机、水下小丑鱼群与扇翅魔鬼鱼、白昼/落日/蓝眼泪荧光夜 |
 
 ---
 
@@ -52,6 +53,22 @@
 - **Unified Seamless Lofted Anatomy**：尾根 → 躯干 → 前胸 → S 型长颈单一连续脊柱放样（零拼缝），配合闭合渐变上喙、褶皱立体喉囊与分层飞羽。
 - **2-Bone Inverse Kinematics (IK)**：双腿与三趾鸭蹼由实时 2-Bone 逆向运动学精准锁死在旋转脚踏板上。
 - **Procedural Coastal Environment**：自定义 GLSL 波光海浪 + 拍岸白浪花、多层 FBM 雾气化体积云、程序化 PBR 沥青/风纹沙滩贴图、真羽状复叶椰树与 PMREM 天空 IBL 环境反射。
+
+---
+
+## 🏝️ Demo 3：3D 环礁果冻（Interactive Atoll Jelly Diorama）
+
+<p align="center">
+  <img src="./assets/atoll_sideview.png" alt="3D 环礁果冻侧边透明水族箱透视" width="720" />
+</p>
+
+- **Interactive Translucent Jelly Ocean**：点击任意海面位置触发 GLSL 多环扩散波纹、飞溅水花粒子、全岛弹性微晃与 Web Audio “啵-咚”液态 ASMR 音效；四周透明玻璃剖面清澈呈现水下生态与海底实时焦散。
+- **Procedural Reef Ecosystem & Palms**：`LatheGeometry` 雕塑侧扁热带鱼群（小丑鱼、黄吊、蓝吊、珊瑚花鲈）配分叉摆尾与亮黑鱼眼，外加实时扇翅滑翔魔鬼鱼；26 对羽状小叶程序化椰叶贴合 3D 弯曲拱形网格，投出真实斑驳树影。
+- **3 Lighting Moods & 15s Cinema Recorder**：一键丝滑过渡 **晴朗白昼 → 落日珊瑚 → 荧光海夜（戳出发光蓝眼泪波纹）**，内置 `录制演示` 按钮自动完成含低机位侧边推镜的 15 秒电影级运镜。
+
+<p align="center">
+  <img src="./assets/atoll_3modes.jpg" alt="3D 环礁果冻三套实时光影对比" width="760" />
+</p>
 
 ---
 

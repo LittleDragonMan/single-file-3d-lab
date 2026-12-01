@@ -134,6 +134,7 @@
     <button class="btn" data-cam="cinema">环绕大片</button>
     <button class="btn" id="btn-theme">落日海风</button>
     <button class="btn" id="btn-flap">拍翅鸣笛</button>
+    <button class="btn" id="btn-record">🎥 录海滨大片</button>
     <div class="slider-wrap">
       <span>车速</span>
       <input type="range" id="speed" min="0" max="2.4" step="0.05" value="1.05" />
@@ -160,7 +161,7 @@
     const camera = new THREE.PerspectiveCamera(39, window.innerWidth / window.innerHeight, 0.08, 280);
     camera.position.set(3.2, 2.0, 4.15);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
@@ -1681,18 +1682,19 @@
 
     document.getElementById('speed').addEventListener('input', e => { speed = parseFloat(e.target.value); });
 
+    function setCamMode(mode) {
+      camMode = mode;
+      document.querySelectorAll('.btn[data-cam]').forEach(b => b.classList.toggle('active', b.dataset.cam === mode));
+      controls.enabled = mode === 'orbit';
+    }
+
     document.querySelectorAll('.btn[data-cam]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.btn[data-cam]').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        camMode = btn.dataset.cam;
-        controls.enabled = camMode === 'orbit';
-      });
+      btn.addEventListener('click', () => setCamMode(btn.dataset.cam));
     });
 
     const btnTheme = document.getElementById('btn-theme');
-    btnTheme.addEventListener('click', () => {
-      isSunset = !isSunset;
+    function applyTheme(sunset) {
+      isSunset = sunset;
       btnTheme.classList.toggle('active', isSunset);
       btnTheme.textContent = isSunset ? '晴空海风' : '落日海风';
       if (isSunset) {
@@ -1735,10 +1737,67 @@
         cloudMaterials.forEach(c => c.mat.color.set(c.isLower ? '#e2eef8' : '#ffffff'));
       }
       updateEnvironmentIBL();
-    });
+    }
+    btnTheme.addEventListener('click', () => applyTheme(!isSunset));
 
     function triggerFlap() { flapBoost = 1.0; }
     document.getElementById('btn-flap').addEventListener('click', triggerFlap);
+
+    // 一键录制 8.5 秒多机位海滨大片（晴空跟拍 -> 拍翅鸣笛头部特写 -> 落日余晖环绕大片）
+    const btnRecord = document.getElementById('btn-record');
+    btnRecord.addEventListener('click', () => {
+      if (!renderer.domElement.captureStream || typeof MediaRecorder === 'undefined') {
+        alert('当前浏览器不支持内置录制，请使用 Chrome / Edge 打开。');
+        return;
+      }
+      btnRecord.classList.add('active');
+      btnRecord.textContent = '⏺ 录制中(8.5s)...';
+      applyTheme(false);
+      setCamMode('side');
+      camera.position.set(0.10, 1.54, 4.75);
+      camera.lookAt(0.08, 1.35, 0);
+
+      const stream = renderer.domElement.captureStream(30);
+      const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+      const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5500000 });
+      const chunks = [];
+      rec.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+      rec.onstop = () => {
+        const blob = new Blob(chunks, { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'pelican_cinema.webm';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        btnRecord.classList.remove('active');
+        btnRecord.textContent = '🎥 录海滨大片';
+      };
+
+      rec.start();
+      setTimeout(() => { triggerFlap(); setCamMode('front'); }, 2400);
+      setTimeout(() => { applyTheme(true); setCamMode('cinema'); }, 4300);
+      setTimeout(() => { triggerFlap(); }, 6400);
+      setTimeout(() => { rec.stop(); }, 8500);
+    });
+
+    // 支持 URL 参数自动切镜头 / 切落日 / 隐藏 UI（方便自动化出高清对比图）
+    const urlParams = new URLSearchParams(location.search);
+    if (urlParams.get('theme') === 'sunset') applyTheme(true);
+    if (urlParams.get('cam')) {
+      const m = urlParams.get('cam');
+      setCamMode(m);
+      if (m === 'side') { camera.position.set(0.10, 1.54, 4.75); camera.lookAt(0.08, 1.35, 0); }
+      else if (m === 'front') { camera.position.set(1.55, 2.68, 1.08); camera.lookAt(0.42, 2.46, 0); }
+      else if (m === 'hero34') { camera.position.set(2.95, 1.85, 3.65); camera.lookAt(0.12, 1.35, 0); controls.enabled = false; }
+    }
+    if (urlParams.get('clean') === '1') {
+      document.getElementById('hud').style.display = 'none';
+      document.getElementById('controls').style.display = 'none';
+      document.getElementById('tip').style.display = 'none';
+    }
 
     window.addEventListener('keydown', e => {
       if (e.code === 'Space') { e.preventDefault(); triggerFlap(); }
