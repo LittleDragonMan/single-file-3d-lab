@@ -25,6 +25,7 @@
 | **2. 3D 鹈鹕骑自行车 (`pelican_bicycle.html`)** | [🚲 点击在线围观骑车](https://littledragonman.github.io/single-file-3d-lab/pelican_bicycle.html) | 躯干颈部一体无缝参数化放样、分层羽翼、2-Bone 逆向运动学脚踏联动、多层雾气化体积云、GLSL 动态波光海面、晴空/落日氛围切换 |
 | **3. 3D 环礁果冻 (`atoll_jelly.html`)** | [🏝️ 点击在线戳果冻海](https://littledragonman.github.io/single-file-3d-lab/atoll_jelly.html) | 等距微缩分层剖面、可交互戳波纹的透明 GLSL 果冻海、动态海底焦散、茅草水上屋与羽状椰林、盘旋水上飞机、水下小丑鱼群与扇翅魔鬼鱼、白昼/落日/蓝眼泪荧光夜 |
 | **4. 3D 瓶中沧海 (`bottle_sea.html`)** | [🍾 点击在线摇漂流瓶](https://littledragonman.github.io/single-file-3d-lab/bottle_sea.html) | 手吹光学玻璃漂流瓶与胡桃木底座、GLSL 澄澈果冻海浪与水底焦散、参数化放样双桅白帆船、红白灯塔双体积光束、雕塑小蓝鲸/魔鬼鱼/热带鱼群、可交互摇晃起浪与拔开木塞放星尘 |
+| **5. 3D 果冻锦鲤池 (`jelly_koi_pond.html`)** | [🐸 点击在线喂鱼跃蛙](https://littledragonman.github.io/single-file-3d-lab/jelly_koi_pond.html) | 零方块全曲面雕塑东方微缩荷塘、超清透椭圆 GLSL 果冻水体与焦散、7 条实时 S 弯变形红金锦鲤与活体抢食 AI、眨眼咕呱跨荷叶跳跃的雕塑树蛙、22 瓣重瓣粉莲与竹筒惊鹿流水、翡翠夏池/蜜桃落日/萤火夜池三态切换 |
 
 ---
 
@@ -85,6 +86,22 @@
 
 <p align="center">
   <img src="./assets/bottle_3modes.jpg" alt="3D 瓶中沧海三套实时光影对比" width="760" />
+</p>
+
+---
+
+## 🐸 Demo 5：3D 果冻锦鲤池（Jelly Koi Pond 3D Diorama）
+
+<p align="center">
+  <img src="./assets/pond_frog.png" alt="3D 果冻锦鲤池青蛙荷花与锦鲤微距特写" width="720" />
+</p>
+
+- **Zero-Block Sculpted Zen Pond**：80 段平滑分层椭圆禅意底座、超清透 GLSL 极坐标果冻水面与玻璃缸壁、42 颗平滑鹅卵石、动态水底焦散、8 片 V 型卷边露珠荷叶、3 朵 22 瓣重瓣粉莲 + 2 支含苞荷蕾、京都苔藓禅石、六角石灯笼（Tōrō）、摇曳翠竹与竹筒惊鹿流水。
+- **Sinuous S-Curve Koi & Feeding AI**：7 条经典品系日式锦鲤（赤红 Benigoi / 红白 Kohaku / 大正三色 Sanke / 24K 黄金 Ogon / 丹顶 Tancho），每帧实时弯曲 18 圈脊柱与双叉燕尾纱鳍，支持点击池面撒下鱼食颗粒触发抢食上浮、扩散涟漪与气泡声效。
+- **Blinking, Croaking & Leaping 3D Frog + Firefly Night**：`LatheGeometry` 雕塑翡翠树蛙配独立米白前胸、定时眨眼眼睑与呼吸鸣囊，点击即可双音节“咕呱”腾跃至另一片荷叶并压沉回弹；一键切换 **翡翠夏池 → 蜜桃落日 → 萤火夜池（点亮暖粉荷花灯 + 38 只柔光光晕萤火虫）**，内置 15 秒电影级运镜录屏。
+
+<p align="center">
+  <img src="./assets/pond_3modes.jpg" alt="3D 果冻锦鲤池三套实时光影对比" width="760" />
 </p>
 
 ---

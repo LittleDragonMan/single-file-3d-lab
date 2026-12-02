@@ -1,0 +1,2371 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>果冻锦鲤池 · Jelly Koi Pond 3D Diorama</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #EFF5F0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Serif SC", "Microsoft YaHei", serif;
+    color: #142B23;
+    transition: background 0.6s ease;
+  }
+  #canvas-wrap { position: fixed; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* Editorial Left Title Overlay */
+  #editorial-hud {
+    position: fixed; left: 36px; top: 34px; z-index: 10; pointer-events: none;
+    max-width: 245px;
+  }
+  .ed-title {
+    font-family: "Songti SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 56px; font-weight: 900; line-height: 1.08; letter-spacing: 2px;
+    color: #122B22; transition: color 0.5s ease;
+  }
+  .ed-title .accent-ring {
+    display: inline-block; width: 20px; height: 20px;
+    border: 4.5px solid #22A67E; border-radius: 50%;
+    margin-left: 5px; vertical-align: 4px; transition: border-color 0.5s ease;
+  }
+  .ed-en {
+    margin-top: 9px; font-family: -apple-system, sans-serif;
+    font-size: 11px; font-weight: 700; letter-spacing: 3px;
+    color: #22A67E; text-transform: uppercase; transition: color 0.5s ease;
+  }
+  .ed-desc {
+    margin-top: 11px; font-family: -apple-system, "Microsoft YaHei", sans-serif;
+    font-size: 12.5px; line-height: 1.72; color: #4E665C; transition: color 0.5s ease;
+  }
+  .ed-rule {
+    width: 44px; height: 2px; background: #122B22; margin-top: 13px; opacity: 0.25;
+    transition: background 0.5s ease;
+  }
+
+  /* Bottom Floating Control Dock */
+  #dock {
+    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+    z-index: 20; display: flex; align-items: center; gap: 7px;
+    padding: 8px 12px; border-radius: 999px;
+    background: rgba(255, 254, 250, 0.88);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1.5px solid rgba(18, 43, 34, 0.14);
+    box-shadow: 0 10px 30px rgba(18, 48, 38, 0.11);
+    transition: background 0.5s ease, border-color 0.5s ease;
+  }
+  .btn {
+    appearance: none; border: 1.5px solid rgba(18, 43, 34, 0.15);
+    background: #FFFFFF; color: #142B23;
+    font-family: -apple-system, "Microsoft YaHei", sans-serif;
+    font-size: 12.5px; font-weight: 600;
+    padding: 7px 13px; border-radius: 999px; cursor: pointer;
+    transition: all 0.18s ease; white-space: nowrap;
+  }
+  .btn:hover { background: #E6F7F0; border-color: #22A67E; color: #0F6E52; transform: translateY(-1px); }
+  .btn.active { background: #142B23; color: #F5F8F4; border-color: #142B23; }
+  .btn-accent { background: #22A67E; color: #FFFFFF; border-color: #22A67E; }
+  .btn-accent:hover { background: #198967; color: #FFFFFF; border-color: #198967; }
+  .btn-coral { background: #E86B52; color: #FFFFFF; border-color: #E86B52; }
+  .btn-coral:hover { background: #CE563E; color: #FFFFFF; border-color: #CE563E; }
+  .sep { width: 1px; height: 18px; background: rgba(18, 43, 34, 0.14); margin: 0 2px; }
+
+  #hint {
+    position: fixed; right: 28px; top: 34px; z-index: 10; pointer-events: none;
+    font-family: -apple-system, "Microsoft YaHei", sans-serif;
+    font-size: 12px; color: #546B62;
+    background: rgba(255, 254, 250, 0.80); padding: 7px 14px; border-radius: 999px;
+    border: 1px solid rgba(18, 43, 34, 0.10);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    transition: all 0.5s ease;
+  }
+
+  /* Sunset Mode HUD */
+  body.mode-sunset { background: #2D1B22; color: #FDECE0; }
+  body.mode-sunset .ed-title { color: #FFF1E6; }
+  body.mode-sunset .ed-title .accent-ring { border-color: #F48F68; }
+  body.mode-sunset .ed-en { color: #F48F68; }
+  body.mode-sunset .ed-desc { color: #D9B7AB; }
+  body.mode-sunset .ed-rule { background: #F48F68; opacity: 0.45; }
+  body.mode-sunset #dock { background: rgba(46, 26, 34, 0.86); border-color: rgba(244, 143, 104, 0.28); }
+  body.mode-sunset .btn { background: rgba(66, 36, 46, 0.92); color: #FDEAE0; border-color: rgba(244, 143, 104, 0.24); }
+  body.mode-sunset .btn.active { background: #F48F68; color: #26121A; border-color: #F48F68; }
+  body.mode-sunset #hint { background: rgba(46, 26, 34, 0.78); color: #DAB8AC; border-color: rgba(244, 143, 104, 0.22); }
+
+  /* Moonlit Firefly Night Mode HUD */
+  body.mode-night { background: #07141C; color: #E4FAF2; }
+  body.mode-night .ed-title { color: #ECFEF7; }
+  body.mode-night .ed-title .accent-ring { border-color: #4BF5C8; }
+  body.mode-night .ed-en { color: #4BF5C8; }
+  body.mode-night .ed-desc { color: #92BFB6; }
+  body.mode-night .ed-rule { background: #4BF5C8; opacity: 0.45; }
+  body.mode-night #dock { background: rgba(11, 28, 36, 0.86); border-color: rgba(75, 245, 200, 0.26); }
+  body.mode-night .btn { background: rgba(18, 44, 54, 0.92); color: #DCFBF0; border-color: rgba(75, 245, 200, 0.22); }
+  body.mode-night .btn.active { background: #4BF5C8; color: #061A18; border-color: #4BF5C8; }
+  body.mode-night .btn-accent { background: #26C89E; color: #041914; border-color: #4BF5C8; }
+  body.mode-night #hint { background: rgba(11, 28, 36, 0.80); color: #90C2B8; border-color: rgba(75, 245, 200, 0.22); }
+
+  body.clean-mode #dock,
+  body.clean-mode #hint { display: none !important; }
+  body.clean-mode.hide-title #editorial-hud { display: none !important; }
+
+  @media (max-width: 760px) {
+    #editorial-hud { left: 16px; top: 16px; }
+    .ed-title { font-size: 38px; }
+    .ed-desc { display: none; }
+    #hint { display: none; }
+    #dock { bottom: 14px; padding: 6px 8px; gap: 5px; max-width: 96vw; overflow-x: auto; }
+    .btn { padding: 6px 10px; font-size: 11.5px; }
+  }
+</style>
+</head>
+<body>
+<div id="canvas-wrap"></div>
+
+<div id="editorial-hud">
+  <div class="ed-title">果冻<br>锦鲤池<span class="accent-ring"></span></div>
+  <div class="ed-en">JELLY KOI POND · 3D LAB</div>
+  <div class="ed-desc">点击清透翡翠果冻池面投喂鱼食，看红白与黄金锦鲤扭身抢食；轻点荷叶上的小青蛙，看它腾空跃池、鼓腮咕呱，一键切进月光萤火荷塘夜。</div>
+  <div class="ed-rule"></div>
+</div>
+
+<div id="dock">
+  <button class="btn active" id="btn-day">翡翠夏池</button>
+  <button class="btn" id="btn-sunset">蜜桃落日</button>
+  <button class="btn" id="btn-night">萤火夜池</button>
+  <div class="sep"></div>
+  <button class="btn btn-accent" id="btn-feed">投喂鱼食</button>
+  <button class="btn btn-coral" id="btn-frog">逗小青蛙</button>
+  <button class="btn" id="btn-sound">音效: 开</button>
+  <button class="btn" id="btn-record">录制演示</button>
+</div>
+
+<div id="hint">点击池面投喂锦鲤 · 点击小青蛙跳跃 · 拖拽旋转 · 滚轮缩放</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// =====================================================================
+// 1. URL PARAMS (?clean=1, ?notitle=1, ?mode=day|sunset|night, ?cam=..., ?feed=1)
+// =====================================================================
+const params = new URLSearchParams(location.search);
+if (params.get('clean') === '1') document.body.classList.add('clean-mode');
+if (params.get('notitle') === '1') document.body.classList.add('hide-title');
+
+// =====================================================================
+// 2. PROCEDURAL WEB AUDIO ENGINE (Jelly Plop, Koi Nibble, Frog Ribbit, Zen Chime!)
+// =====================================================================
+let soundEnabled = true;
+let audioCtx = null;
+function ensureAudio() {
+  if (!soundEnabled) return null;
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+function playJellyPlop(strength = 1.0) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = 'sine';
+  const f0 = 260 + Math.random() * 90;
+  osc.frequency.setValueAtTime(f0 * 0.72, now);
+  osc.frequency.exponentialRampToValueAtTime(f0 * 2.15, now + 0.08);
+  osc.frequency.exponentialRampToValueAtTime(f0 * 1.18, now + 0.28);
+  g.gain.setValueAtTime(0.001, now);
+  g.gain.linearRampToValueAtTime(0.22 * strength, now + 0.014);
+  g.gain.exponentialRampToValueAtTime(0.0006, now + 0.34);
+  osc.connect(g).connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.36);
+
+  // Delicate water droplet sparkle
+  const bufLen = Math.floor(ctx.sampleRate * 0.12);
+  const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < bufLen; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * 0.28)) * 0.32;
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass'; bp.frequency.value = 2600 + Math.random() * 800; bp.Q.value = 2.0;
+  const g2 = ctx.createGain(); g2.gain.value = 0.12 * strength;
+  src.connect(bp).connect(g2).connect(ctx.destination);
+  src.start(now);
+}
+
+function playKoiNibble() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(420, now);
+  osc.frequency.exponentialRampToValueAtTime(860, now + 0.055);
+  g.gain.setValueAtTime(0.001, now);
+  g.gain.linearRampToValueAtTime(0.11, now + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0008, now + 0.12);
+  osc.connect(g).connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.14);
+}
+
+function playFrogRibbit() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  // Cute two-syllable resonant frog "Gu-Gua!" croak
+  [0, 0.14].forEach((off, idx) => {
+    const osc = ctx.createOscillator();
+    const bp = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    osc.type = 'sawtooth';
+    const t0 = now + off;
+    const fStart = idx === 0 ? 185 : 225;
+    const fEnd   = idx === 0 ? 310 : 410;
+    osc.frequency.setValueAtTime(fStart, t0);
+    osc.frequency.exponentialRampToValueAtTime(fEnd, t0 + 0.09);
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(idx === 0 ? 680 : 920, t0);
+    bp.Q.value = 3.8;
+    g.gain.setValueAtTime(0.001, t0);
+    g.gain.linearRampToValueAtTime(0.18, t0 + 0.018);
+    g.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.115);
+    osc.connect(bp).connect(g).connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.13);
+  });
+}
+
+function playModeChime(mode) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  // Japanese pentatonic guzheng/koto chime
+  const notes = mode === 'night'
+    ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+    : mode === 'sunset'
+      ? [392.0, 440.0, 587.33, 783.99]
+      : [440.0, 523.25, 659.25, 880.0];
+  notes.forEach((f, idx) => {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    const t0 = now + idx * 0.055;
+    osc.frequency.setValueAtTime(f, t0);
+    g.gain.setValueAtTime(0.0008, t0);
+    g.gain.linearRampToValueAtTime(0.075, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0005, t0 + 0.58);
+    osc.connect(g).connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.62);
+  });
+}
+
+// =====================================================================
+// 3. HIGH-RES PROCEDURAL CANVAS TEXTURES (Koi Breeds, Veil Fins, Lotus, Lily Pads, Frog, Riverbed)
+// =====================================================================
+function makeRiverbedTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const g = c.getContext('2d');
+  const rad = g.createRadialGradient(256, 256, 40, 256, 256, 320);
+  rad.addColorStop(0, '#EBE4CE');
+  rad.addColorStop(0.55, '#D8D4BC');
+  rad.addColorStop(1, '#B3C2B0');
+  g.fillStyle = rad;
+  g.fillRect(0, 0, 512, 512);
+  // Subtle sandy water ripples
+  g.strokeStyle = 'rgba(255, 255, 248, 0.28)';
+  g.lineWidth = 3;
+  for (let y = 14; y < 512; y += 18) {
+    g.beginPath();
+    for (let x = 0; x <= 512; x += 24) {
+      const yy = y + Math.sin(x * 0.035 + y * 0.04) * 5;
+      if (x === 0) g.moveTo(x, yy); else g.lineTo(x, yy);
+    }
+    g.stroke();
+  }
+  // Fine river silt & tiny pebble speckles
+  let s = 109;
+  const rnd = () => { s = (s * 48271) % 2147483647; return (s - 1) / 2147483646; };
+  for (let i = 0; i < 3600; i++) {
+    const x = rnd() * 512, y = rnd() * 512;
+    g.fillStyle = rnd() > 0.45 ? 'rgba(255,255,250,0.22)' : 'rgba(98,105,86,0.18)';
+    g.fillRect(x, y, 2, 2);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Exquisite 512x512 Radiating Lotus Leaf (Lily Pad) CanvasTexture with Branching Veins!
+function makeLilyPadTexture(hueShift = 0) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const g = c.getContext('2d');
+  const cx = 256, cy = 256;
+  const rad = g.createRadialGradient(cx, cy, 8, cx, cy, 248);
+  rad.addColorStop(0.0, `hsl(${112 + hueShift}, 56%, 48%)`);
+  rad.addColorStop(0.14, `hsl(${126 + hueShift}, 46%, 36%)`);
+  rad.addColorStop(0.75, `hsl(${134 + hueShift}, 44%, 28%)`);
+  rad.addColorStop(0.95, `hsl(${124 + hueShift}, 42%, 34%)`);
+  rad.addColorStop(1.0, `hsl(${88 + hueShift}, 45%, 36%)`);
+  g.fillStyle = rad;
+  g.fillRect(0, 0, 512, 512);
+
+  // 22 delicate radiating pale-jade botanical veins with forks near the leaf rim!
+  for (let i = 0; i < 22; i++) {
+    const a = (i / 22) * Math.PI * 2;
+    const x1 = cx + Math.cos(a) * 238;
+    const y1 = cy + Math.sin(a) * 238;
+    g.strokeStyle = `hsla(${106 + hueShift}, 65%, 64%, 0.46)`;
+    g.lineWidth = 3.2;
+    g.beginPath();
+    g.moveTo(cx, cy);
+    g.quadraticCurveTo(cx + Math.cos(a + 0.04) * 120, cy + Math.sin(a + 0.04) * 120, x1, y1);
+    g.stroke();
+
+    // Secondary V-forks near 68% radius
+    const mx = cx + Math.cos(a) * 162, my = cy + Math.sin(a) * 162;
+    [-0.14, 0.14].forEach(da => {
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.moveTo(mx, my);
+      g.lineTo(cx + Math.cos(a + da) * 234, cy + Math.sin(a + da) * 234);
+      g.stroke();
+    });
+  }
+  // Bright velvety petiole center knot
+  const knot = g.createRadialGradient(cx, cy, 1, cx, cy, 18);
+  knot.addColorStop(0, '#D4F09A');
+  knot.addColorStop(1, 'rgba(130, 200, 96, 0)');
+  g.fillStyle = knot;
+  g.beginPath(); g.arc(cx, cy, 18, 0, Math.PI * 2); g.fill();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Silky Gradient Lotus Petal CanvasTexture with Fine Longitudinal Veins!
+function makeLotusPetalTexture(deepPink = false) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const g = c.getContext('2d');
+  // v=0 base (bottom of canvas) -> v=1 tip (top of canvas)
+  const grad = g.createLinearGradient(0, 256, 0, 0);
+  grad.addColorStop(0.0, '#FFF6DC');
+  grad.addColorStop(0.24, '#FFF8F6');
+  grad.addColorStop(0.62, deepPink ? '#FBA8BC' : '#FDC2D0');
+  grad.addColorStop(0.88, deepPink ? '#EE6B8E' : '#F482A0');
+  grad.addColorStop(1.0,  deepPink ? '#DA4772' : '#E85A84');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 256);
+
+  // Fine botanical silk veins converging at petal tip
+  g.strokeStyle = 'rgba(215, 72, 118, 0.16)';
+  g.lineWidth = 1.5;
+  for (let i = -5; i <= 5; i++) {
+    g.beginPath();
+    g.moveTo(128 + i * 12, 256);
+    g.quadraticCurveTo(128 + i * 22, 128, 128 + i * 5, 0);
+    g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Authentic Japanese Nishikigoi (Koi) Skin Textures (UV: u=0..1 girth with 0.5=dorsal back, v=0 tail -> v=1 nose!)
+function makeKoiTexture(breed) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 512;
+  const g = c.getContext('2d');
+
+  // Base ceramic-pearl, radiant vermilion-red (benigoi), or molten metallic-gold body
+  if (breed === 'ogon') {
+    const gr = g.createLinearGradient(0, 0, 256, 0);
+    gr.addColorStop(0.0, '#FFC424');
+    gr.addColorStop(0.5, '#FF8C00');
+    gr.addColorStop(1.0, '#FFC424');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 256, 512);
+  } else if (breed === 'benigoi') {
+    const gr = g.createLinearGradient(0, 0, 256, 0);
+    gr.addColorStop(0.0, '#FF6828');
+    gr.addColorStop(0.5, '#F22608');
+    gr.addColorStop(1.0, '#FF6828');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 256, 512);
+  } else {
+    g.fillStyle = '#FFFDF8';
+    g.fillRect(0, 0, 256, 512);
+  }
+
+  // Subtle overlapping crescent fish scales across back
+  g.strokeStyle = breed === 'ogon' ? 'rgba(175, 92, 0, 0.28)' : 'rgba(185, 170, 152, 0.24)';
+  g.lineWidth = 1.6;
+  for (let row = 4; row < 28; row++) {
+    const y = row * 17;
+    const xOff = (row % 2) * 10;
+    for (let x = 22; x < 234; x += 20) {
+      g.beginPath();
+      g.arc(x + xOff, y, 8, 0.15 * Math.PI, 0.85 * Math.PI);
+      g.stroke();
+    }
+  }
+
+  // Note: Canvas top (y=0) maps to uv.y=1 (NOSE), canvas bottom (y=512) maps to uv.y=0 (TAIL)
+  // Dorsal back is centered around x = 128; wider wrap-around patches read vividly from both top AND side!
+  function blob(x, y, rx, ry, rot, col) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(rot);
+    g.fillStyle = col;
+    g.beginPath();
+    g.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+
+  if (breed === 'kohaku') {
+    // Classic Red & White Koi: bold wrap-around vivid vermilion-scarlet saddle patches!
+    blob(128, 76,  72, 62,  0.10, '#F52B12');
+    blob(122, 206, 86, 86, -0.12, '#EE240C');
+    blob(136, 352, 74, 72,  0.15, '#F22A12');
+    blob(128, 444, 46, 42,  0.0,  '#F53218');
+  } else if (breed === 'sanke') {
+    // Taisho Sanke: Snow-white + vivid scarlet wrap bands + glossy jet-black sumi accents!
+    blob(128, 96,  78, 72, -0.08, '#F42E14');
+    blob(134, 250, 82, 82,  0.12, '#EC240E');
+    blob(122, 386, 62, 56, -0.10, '#F53318');
+    blob(166, 158, 28, 32,  0.2,  '#151920');
+    blob(90,  292, 32, 26, -0.25, '#151920');
+    blob(154, 368, 24, 28,  0.15, '#151920');
+    blob(116, 434, 20, 22,  0.0,  '#151920');
+  } else if (breed === 'tancho') {
+    // Iconic Pearl-White Tancho Koi with bold crimson sun disc on forehead + orange-red dorsal accent!
+    blob(128, 72,  44, 44,  0.0,  '#F01F14');
+    blob(128, 320, 56, 76,  0.06, '#FA4622');
+  } else if (breed === 'benigoi') {
+    // Radiant Vermilion-Orange Temple Koi with sunlit gold dorsal sheen & white nose accent!
+    blob(128, 185, 86, 165, 0.0,  'rgba(255, 62, 16, 0.45)');
+    blob(128, 365, 68, 110, 0.0,  'rgba(220, 24, 6, 0.42)');
+    blob(128, 46,  24, 20,  0.0,  'rgba(255, 245, 232, 0.72)');
+  } else if (breed === 'ogon') {
+    // Metallic 24K Yamabuki Gold with rich sunlit amber dorsal highlight
+    blob(128, 175, 84, 155, 0.0,  'rgba(255, 232, 118, 0.46)');
+    blob(128, 355, 68, 115, 0.0,  'rgba(235, 128, 0, 0.36)');
+  }
+
+  // Rosy gill-cheek tint
+  blob(58, 96, 16, 20, 0, 'rgba(255, 118, 96, 0.32)');
+  blob(198, 96, 16, 20, 0, 'rgba(255, 118, 96, 0.32)');
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Delicate Translucent Veined Silk Koi Fin Texture!
+function makeKoiFinTexture(tintHex = '#FFF5E8') {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(20, 128, 10, 120, 128, 220);
+  grad.addColorStop(0.0, tintHex);
+  grad.addColorStop(0.65, 'rgba(255, 250, 242, 0.72)');
+  grad.addColorStop(1.0, 'rgba(255, 255, 255, 0.22)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+  g.lineWidth = 2.0;
+  for (let i = -8; i <= 8; i++) {
+    g.beginPath();
+    g.moveTo(0, 128 + i * 6);
+    g.quadraticCurveTo(128, 128 + i * 12, 256, 128 + i * 18);
+    g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Sculpted Smooth Cute Frog Skin Texture (Pure Rich Jade-Lime Back & Organic Speckles; Belly is Dedicated Front Mesh!)
+function makeFrogTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const g = c.getContext('2d');
+  // Base vibrant jade tree-frog green all around so rear rump stays seamlessly emerald!
+  const grad = g.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, '#4AB444');
+  grad.addColorStop(0.55, '#64CC50');
+  grad.addColorStop(1, '#58BE48');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 256);
+  // Subtle organic moss & sunlit lime speckles across back
+  for (let i = 0; i < 72; i++) {
+    const x = (i * 47) % 256, y = (i * 83) % 240;
+    g.fillStyle = i % 2 === 0 ? 'rgba(38, 118, 34, 0.22)' : 'rgba(182, 246, 126, 0.26)';
+    g.beginPath(); g.arc(x, y, 4 + (i % 5), 0, Math.PI * 2); g.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Delicate Lance-Shaped Zen Bamboo Leaf Texture (alphaTest)
+function makeBambooLeafTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, 256, 256);
+  // Cluster of 3 slender arched bamboo leaves per sprig!
+  const specs = [
+    { ang: -0.42, len: 185, w: 22, hue: 118 },
+    { ang:  0.02, len: 225, w: 26, hue: 124 },
+    { ang:  0.46, len: 175, w: 21, hue: 114 },
+  ];
+  specs.forEach(sp => {
+    g.save();
+    g.translate(128, 244);
+    g.rotate(sp.ang);
+    const gr = g.createLinearGradient(0, 0, 0, -sp.len);
+    gr.addColorStop(0, `hsl(${sp.hue}, 44%, 26%)`);
+    gr.addColorStop(0.55, `hsl(${sp.hue + 6}, 52%, 38%)`);
+    gr.addColorStop(1, `hsl(${sp.hue + 10}, 58%, 48%)`);
+    g.fillStyle = gr;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.quadraticCurveTo(-sp.w, -sp.len * 0.42, 0, -sp.len);
+    g.quadraticCurveTo(sp.w, -sp.len * 0.42, 0, 0);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = 'rgba(205, 242, 160, 0.45)';
+    g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(0, -4); g.lineTo(0, -sp.len * 0.92); g.stroke();
+    g.restore();
+  });
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const riverbedTex = makeRiverbedTexture();
+const lilyPadTexA = makeLilyPadTexture(0);
+const lilyPadTexB = makeLilyPadTexture(-10);
+const lotusPetalTexA = makeLotusPetalTexture(false);
+const lotusPetalTexB = makeLotusPetalTexture(true);
+const koiTextures = {
+  kohaku:  makeKoiTexture('kohaku'),
+  sanke:   makeKoiTexture('sanke'),
+  tancho:  makeKoiTexture('tancho'),
+  ogon:    makeKoiTexture('ogon'),
+  benigoi: makeKoiTexture('benigoi'),
+};
+const koiFinWhiteTex = makeKoiFinTexture('#FFF6EA');
+const koiFinGoldTex  = makeKoiFinTexture('#FFE494');
+const frogTex = makeFrogTexture();
+const bambooLeafTex = makeBambooLeafTexture();
+
+// =====================================================================
+// 4. RENDERER, SCENE, CAMERA & STUDIO PMREM ENVIRONMENT
+// =====================================================================
+const container = document.getElementById('canvas-wrap');
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: 'high-performance',
+  preserveDrawingBuffer: true
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.98;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#EFF5F0');
+
+const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.1, 160);
+camera.position.set(11.8, 12.2, 16.4);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 7.2;
+controls.maxDistance = 34.0;
+controls.maxPolarAngle = Math.PI * 0.48;
+controls.minPolarAngle = 0.22;
+// Target slightly lower so the oval jelly pond slab sits comfortably ABOVE bottom dock!
+controls.target.set(-0.15, -0.35, 0.10);
+controls.update();
+
+// Soft Zen Studio PMREM Environment
+function buildStudioEnvMap() {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color('#D5EBE4');
+  const panels = [
+    { pos: [0, 15, 6], rot: [Math.PI / 2.2, 0, 0], size: [26, 10], color: '#FFFFFF' },
+    { pos: [-16, 7, 8], rot: [0, Math.PI / 2.5, 0], size: [18, 12], color: '#FFF7E8' },
+    { pos: [16, 5, -8], rot: [0, -Math.PI / 2.2, 0], size: [18, 12], color: '#BDF5E8' },
+    { pos: [0, -10, 0], rot: [-Math.PI / 2, 0, 0], size: [30, 30], color: '#A5B2A0' },
+  ];
+  for (const p of panels) {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(p.size[0], p.size[1]),
+      new THREE.MeshBasicMaterial({ color: p.color, side: THREE.DoubleSide })
+    );
+    m.position.set(...p.pos);
+    m.rotation.set(...p.rot);
+    envScene.add(m);
+  }
+  const rt = pmrem.fromScene(envScene, 0.04);
+  pmrem.dispose();
+  return rt.texture;
+}
+scene.environment = buildStudioEnvMap();
+scene.environmentIntensity = 0.50;
+
+// =====================================================================
+// 5. LIGHTING RIG
+// =====================================================================
+const hemiLight = new THREE.HemisphereLight('#FFFFFF', '#CBD6C4', 1.04);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight('#FFFDF2', 1.82);
+sunLight.position.set(11.5, 19.0, 9.5);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 2;
+sunLight.shadow.camera.far = 48;
+sunLight.shadow.camera.left = -9.5;
+sunLight.shadow.camera.right = 9.5;
+sunLight.shadow.camera.top = 9.5;
+sunLight.shadow.camera.bottom = -9.5;
+sunLight.shadow.bias = -0.0005;
+sunLight.shadow.normalBias = 0.02;
+scene.add(sunLight);
+
+const rimLight = new THREE.DirectionalLight('#B8F8E8', 0.58);
+rimLight.position.set(-13, 9, -11);
+scene.add(rimLight);
+
+const lanternLight = new THREE.PointLight('#FFBE5C', 0.0, 8.5, 1.5);
+lanternLight.position.set(-3.85, 1.85, -1.75);
+scene.add(lanternLight);
+
+const bioUnderLight = new THREE.PointLight('#38F8D8', 0.0, 12, 1.5);
+bioUnderLight.position.set(0.3, 0.1, 0.4);
+scene.add(bioUnderLight);
+
+const tableShadowMat = new THREE.ShadowMaterial({ opacity: 0.14, color: '#1B2D26' });
+const shadowFloor = new THREE.Mesh(new THREE.PlaneGeometry(44, 44), tableShadowMat);
+shadowFloor.rotation.x = -Math.PI / 2;
+shadowFloor.position.y = -1.72;
+shadowFloor.receiveShadow = true;
+scene.add(shadowFloor);
+
+// =====================================================================
+// 6. MASTER OVAL JELLY POND DIORAMA & GEOLOGICAL RIVERBED BASE
+// =====================================================================
+const diorama = new THREE.Group();
+scene.add(diorama);
+
+const RX = 5.25;         // Oval semi-major X radius
+const RZ = 3.95;         // Oval semi-minor Z radius
+const WATER_Y = 0.58;    // Top of translucent emerald jelly pond
+const BED_Y   = -0.78;   // Sandy pebble riverbed floor
+
+// Sculpted Layered Oval Pedestal Base (smooth 80-segment oval cylinders — ZERO sharp corners!)
+function addOvalStratum(rx, rz, h, y, col, rough = 0.86) {
+  const geo = new THREE.CylinderGeometry(1, 1, h, 80, 1);
+  geo.scale(rx, 1, rz);
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: col, roughness: rough, metalness: 0.04 }));
+  m.position.y = y;
+  m.castShadow = true;
+  m.receiveShadow = true;
+  diorama.add(m);
+  return m;
+}
+addOvalStratum(RX + 0.02, RZ + 0.02, 0.34, -0.96, '#DED7BE', 0.90); // Pale river sand layer
+addOvalStratum(RX + 0.04, RZ + 0.04, 0.24, -1.25, '#B7A789', 0.88); // Warm clay stone band
+addOvalStratum(RX + 0.07, RZ + 0.07, 0.34, -1.53, '#3E463F', 0.68); // Dark zen slate tray pedestal
+
+// Sculpted Smooth Oval Riverbed Top Surface (Polar disc scaled to oval!)
+const bedGeo = new THREE.CircleGeometry(1, 80);
+bedGeo.rotateX(-Math.PI / 2);
+bedGeo.scale(RX - 0.03, 1, RZ - 0.03);
+const bedMesh = new THREE.Mesh(
+  bedGeo,
+  new THREE.MeshStandardMaterial({ map: riverbedTex, roughness: 0.92, metalness: 0.0 })
+);
+bedMesh.position.y = BED_Y + 0.01;
+bedMesh.receiveShadow = true;
+diorama.add(bedMesh);
+
+// Real-Time Animated GLSL Underwater Caustics dancing across the riverbed & stones!
+const causticsUniforms = {
+  uTime: { value: 0 },
+  uColor: { value: new THREE.Color('#D8FFF2') },
+  uOpacity: { value: 0.38 },
+  uBio: { value: 0.0 }
+};
+const causticsMat = new THREE.ShaderMaterial({
+  uniforms: causticsUniforms,
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    uniform vec3 uColor;
+    uniform float uOpacity;
+    uniform float uBio;
+    varying vec2 vUv;
+    float caustic(vec2 p, float t) {
+      vec2 i = p;
+      float c = 0.0;
+      float inten = 0.05;
+      for (int n = 0; n < 3; n++) {
+        float time = t * (1.0 - (3.0 / float(n + 1)));
+        i = p + vec2(cos(time - i.x) + sin(time + i.y), sin(time - i.y) + cos(time + i.x));
+        c += 1.0 / length(vec2(p.x / (sin(i.x + time) / inten), p.y / (cos(i.y + time) / inten)));
+      }
+      c /= 3.0;
+      c = 1.18 - pow(c, 1.45);
+      return clamp(pow(abs(c), 7.0), 0.0, 1.0);
+    }
+    void main() {
+      vec2 p = (vUv - 0.5) * 2.0;
+      float rFade = 1.0 - smoothstep(0.80, 0.99, length(p));
+      float c = caustic(vUv * 5.6, uTime * 0.56);
+      vec3 col = mix(uColor, vec3(0.22, 0.98, 0.85), uBio);
+      gl_FragColor = vec4(col, c * uOpacity * rFade);
+    }
+  `
+});
+const causticsMesh = new THREE.Mesh(bedGeo, causticsMat);
+causticsMesh.position.y = BED_Y + 0.025;
+causticsMesh.renderOrder = 3;
+diorama.add(causticsMesh);
+
+// 42 Smooth Flattened Sculpted River Pebbles & Mossy Underwater Stones!
+const pebbleGroup = new THREE.Group();
+diorama.add(pebbleGroup);
+let pSeed = 2026;
+const pRnd = () => { pSeed = (pSeed * 48271) % 2147483647; return (pSeed - 1) / 2147483646; };
+const pebbleColors = ['#8D968D', '#A7A192', '#6C7872', '#C5B89E', '#7F8D84', '#B89F86', '#5F6A64'];
+const sharedPebbleGeo = new THREE.SphereGeometry(1, 24, 16);
+
+for (let i = 0; i < 42; i++) {
+  const ang = pRnd() * Math.PI * 2;
+  const dist = Math.sqrt(pRnd()) * 0.86;
+  const px = Math.cos(ang) * (RX - 0.45) * dist;
+  const pz = Math.sin(ang) * (RZ - 0.45) * dist;
+  const sx = 0.20 + pRnd() * 0.34;
+  const sz = sx * (0.72 + pRnd() * 0.45);
+  const sy = 0.08 + pRnd() * 0.10;
+  const mat = new THREE.MeshStandardMaterial({
+    color: pebbleColors[i % pebbleColors.length],
+    roughness: 0.62 + pRnd() * 0.22,
+    metalness: 0.04
+  });
+  const peb = new THREE.Mesh(sharedPebbleGeo, mat);
+  peb.scale.set(sx, sy, sz);
+  peb.position.set(px, BED_Y + sy * 0.48, pz);
+  peb.rotation.y = pRnd() * Math.PI;
+  peb.receiveShadow = true;
+  pebbleGroup.add(peb);
+}
+
+// =====================================================================
+// 7. ZEN ROCK GARDEN CORNER, BAMBOO SHISHI-ODOSHI FOUNTAIN & STONE LANTERN!
+// =====================================================================
+const zenGroup = new THREE.Group();
+diorama.add(zenGroup);
+
+// Smooth sculpted Zen mossy boulders hugging back-left pond edge (strictly inside oval!)
+const rockMatA = new THREE.MeshStandardMaterial({ color: '#6E7A74', roughness: 0.86 });
+const rockMatB = new THREE.MeshStandardMaterial({ color: '#58665E', roughness: 0.88 });
+const mossCapMat = new THREE.MeshStandardMaterial({ color: '#5A8F4E', roughness: 0.90 });
+
+function addZenBoulder(x, y, z, sx, sy, sz, rotY, withMoss = true) {
+  const g = new THREE.Group();
+  const geo = new THREE.IcosahedronGeometry(1, 4);
+  const pa = geo.attributes.position;
+  for (let i = 0; i < pa.count; i++) {
+    const vx = pa.getX(i), vy = pa.getY(i), vz = pa.getZ(i);
+    const n = 1.0 + Math.sin(vx * 3.1 + vy * 2.4) * 0.10 + Math.cos(vz * 3.5 - vx * 2.1) * 0.075;
+    pa.setXYZ(i, vx * n, vy * n, vz * n);
+  }
+  geo.computeVertexNormals();
+  const rock = new THREE.Mesh(geo, withMoss ? rockMatA : rockMatB);
+  rock.scale.set(sx, sy, sz);
+  rock.castShadow = true;
+  rock.receiveShadow = true;
+  g.add(rock);
+
+  if (withMoss) {
+    const moss = new THREE.Mesh(new THREE.SphereGeometry(0.94, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.44), mossCapMat);
+    moss.scale.set(sx * 0.96, sy * 0.92, sz * 0.96);
+    moss.position.y = sy * 0.12;
+    moss.receiveShadow = true;
+    g.add(moss);
+  }
+  g.position.set(x, y, z);
+  g.rotation.y = rotY;
+  zenGroup.add(g);
+}
+addZenBoulder(-3.25, 0.12, -1.78, 1.05, 0.95, 0.88, 0.4, true);
+addZenBoulder(-2.22, 0.02, -2.35, 0.86, 0.78, 0.72, 1.2, true);
+addZenBoulder(-3.88, -0.05, -0.82, 0.74, 0.66, 0.68, 2.1, false);
+addZenBoulder(-1.45, -0.25, -2.65, 0.68, 0.56, 0.60, 0.8, true);
+
+// Sculpted Japanese Stone Garden Lantern (石灯笼 Tōrō) perched atop the back-left boulder!
+const lanternGroup = new THREE.Group();
+lanternGroup.position.set(-3.32, 0.98, -1.80);
+zenGroup.add(lanternGroup);
+const stoneLanMat = new THREE.MeshStandardMaterial({ color: '#9BA096', roughness: 0.90 });
+const lanternGlowMat = new THREE.MeshStandardMaterial({
+  color: '#FFEAB0', emissive: '#FFAA3B', emissiveIntensity: 0.35, roughness: 0.32
+});
+// Pedestal + slender carved post + lotus platform
+const lPed = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.30, 0.14, 6), stoneLanMat);
+lPed.position.set(0, 0.07, 0); lPed.castShadow = true; lanternGroup.add(lPed);
+const lPost = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.48, 8), stoneLanMat);
+lPost.position.y = 0.36; lPost.castShadow = true; lanternGroup.add(lPost);
+const lBase = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.16, 0.12, 6), stoneLanMat);
+lBase.position.y = 0.64; lBase.castShadow = true; lanternGroup.add(lBase);
+// Glowing warm firebox core + 6 carved stone corner ribs
+const lCore = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.24, 6), lanternGlowMat);
+lCore.position.y = 0.82; lanternGroup.add(lCore);
+for (let k = 0; k < 6; k++) {
+  const a = (k / 6) * Math.PI * 2;
+  const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.26, 6), stoneLanMat);
+  rib.position.set(Math.cos(a) * 0.19, 0.82, Math.sin(a) * 0.19);
+  lanternGroup.add(rib);
+}
+// Curved Pagoda-Style Hexagonal Roof (LatheGeometry ordered -Y -> +Y!) + Top Jewel Finial (Hōju)
+const lRoofPts = [
+  new THREE.Vector2(0.42, 0.00),
+  new THREE.Vector2(0.36, 0.06),
+  new THREE.Vector2(0.22, 0.18),
+  new THREE.Vector2(0.08, 0.27),
+  new THREE.Vector2(0.02, 0.30),
+  new THREE.Vector2(0.06, 0.35),
+  new THREE.Vector2(0.001, 0.42),
+];
+const lRoof = new THREE.Mesh(new THREE.LatheGeometry(lRoofPts, 6), stoneLanMat);
+lRoof.position.y = 0.94; lRoof.castShadow = true; lanternGroup.add(lRoof);
+
+// Sculpted Segmented Zen Bamboo Stalks + Alpha-Tested Delicate Bamboo Leaf Sprigs!
+const bambooMat = new THREE.MeshStandardMaterial({ color: '#589C4B', roughness: 0.48, metalness: 0.05 });
+const bambooNodeMat = new THREE.MeshStandardMaterial({ color: '#86B86C', roughness: 0.55 });
+const bambooLeafMat = new THREE.MeshStandardMaterial({
+  map: bambooLeafTex, alphaTest: 0.32, roughness: 0.58, side: THREE.DoubleSide
+});
+const bambooSprigs = [];
+
+function createBambooCulm(bx, bz, height, leanX, leanZ, radius = 0.075) {
+  const bg = new THREE.Group();
+  bg.position.set(bx, BED_Y + 0.4, bz);
+  const segs = 5;
+  const segH = height / segs;
+  for (let s = 0; s < segs; s++) {
+    const t0 = s / segs, t1 = (s + 1) / segs;
+    const x0 = leanX * t0 * t0, z0 = leanZ * t0 * t0;
+    const x1 = leanX * t1 * t1, z1 = leanZ * t1 * t1;
+    const cyl = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius * (1 - t1 * 0.28), radius * (1 - t0 * 0.28), segH, 12),
+      bambooMat
+    );
+    cyl.position.set((x0 + x1) * 0.5, (s + 0.5) * segH, (z0 + z1) * 0.5);
+    cyl.rotation.z = -(x1 - x0) / segH;
+    cyl.rotation.x =  (z1 - z0) / segH;
+    cyl.castShadow = true;
+    bg.add(cyl);
+
+    // Subtle protruding bamboo node ring
+    if (s > 0) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(radius * (1 - t0 * 0.25), 0.014, 6, 14), bambooNodeMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(x0, s * segH, z0);
+      bg.add(ring);
+    }
+
+    // Add graceful slender bamboo leaf sprigs on upper segments!
+    if (s >= 2) {
+      for (let l = 0; l < 2; l++) {
+        const sprig = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.66), bambooLeafMat);
+        sprig.geometry.translate(0, 0.30, 0);
+        sprig.position.set(x1, (s + 0.9) * segH, z1);
+        sprig.rotation.order = 'YXZ';
+        sprig.rotation.y = s * 2.1 + l * 3.1 + bx;
+        sprig.rotation.x = 0.72 + l * 0.22;
+        sprig.castShadow = true;
+        bg.add(sprig);
+        bambooSprigs.push({ mesh: sprig, baseX: sprig.rotation.x, phase: s + l * 1.7 + bx });
+      }
+    }
+  }
+  zenGroup.add(bg);
+}
+createBambooCulm(-2.45, -2.42, 3.25, -0.35, -0.18, 0.072);
+createBambooCulm(-2.08, -2.55, 2.85,  0.28, -0.22, 0.062);
+createBambooCulm(-2.78, -2.28, 2.55, -0.42,  0.15, 0.058);
+
+// Miniature Japanese Bamboo Water Spout (Shishi-odoshi / 鹿威し) trickling into the pond!
+const spoutGroup = new THREE.Group();
+spoutGroup.position.set(-2.10, 0.92, -1.90);
+spoutGroup.rotation.y = -0.62;
+zenGroup.add(spoutGroup);
+const bambooWarmMat = new THREE.MeshStandardMaterial({ color: '#8BAA56', roughness: 0.44 });
+const vPost = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.75, 14), bambooWarmMat);
+vPost.position.set(0, -0.22, 0); vPost.castShadow = true; spoutGroup.add(vPost);
+const spoutPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.055, 0.72, 14), bambooWarmMat);
+spoutPipe.rotation.z = Math.PI / 2 + 0.22;
+spoutPipe.position.set(0.28, 0.06, 0); spoutPipe.castShadow = true; spoutGroup.add(spoutPipe);
+// Glistening arched water stream pouring smoothly from bamboo spout into jelly pond!
+const streamCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-1.58, 0.88, -1.55),
+  new THREE.Vector3(-1.38, 0.78, -1.42),
+  new THREE.Vector3(-1.24, 0.56, -1.32),
+]);
+const streamMat = new THREE.MeshStandardMaterial({
+  color: '#D8FFF8', emissive: '#6CF6EA', emissiveIntensity: 0.28,
+  roughness: 0.08, transparent: true, opacity: 0.74
+});
+const streamMesh = new THREE.Mesh(new THREE.TubeGeometry(streamCurve, 14, 0.024, 8, false), streamMat);
+zenGroup.add(streamMesh);
+// Delicate animated frothy splash ring right where the bamboo fountain stream hits the pond!
+const spoutFoamMat = new THREE.MeshBasicMaterial({ color: '#EEFFFC', transparent: true, opacity: 0.58, side: THREE.DoubleSide });
+const spoutFoamRing = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.19, 24), spoutFoamMat);
+spoutFoamRing.rotation.x = -Math.PI / 2;
+spoutFoamRing.position.set(-1.24, WATER_Y + 0.02, -1.32);
+spoutFoamRing.renderOrder = 10;
+zenGroup.add(spoutFoamRing);
+
+// =====================================================================
+// 8. SCULPTED CUPPED LOTUS LEAVES (LILY PADS) WITH DEWDROPS & BLOOMING LOTUS FLOWERS!
+// =====================================================================
+const lilyPads = []; // Track pads so our frog can leap smoothly between them!
+const padMatA = new THREE.MeshStandardMaterial({ map: lilyPadTexA, roughness: 0.52, metalness: 0.04, side: THREE.DoubleSide });
+const padMatB = new THREE.MeshStandardMaterial({ map: lilyPadTexB, roughness: 0.56, metalness: 0.04, side: THREE.DoubleSide });
+const stemMat = new THREE.MeshStandardMaterial({ color: '#39744A', roughness: 0.76 });
+const dewPearlMat = new THREE.MeshStandardMaterial({
+  color: '#F2FFFF', roughness: 0.04, metalness: 0.12, transparent: true, opacity: 0.85
+});
+
+// Build an authentic V-notched, gently cupped & ruffled 3D lily pad geometry!
+function makeSculptedLilyPadGeo(radius) {
+  const segR = 10, segA = 44;
+  const notchHalf = 0.16; // Classic V-notch angle cutout!
+  const positions = [], uvs = [], indices = [];
+  for (let i = 0; i <= segR; i++) {
+    const rf = i / segR;
+    const r = rf * radius;
+    for (let j = 0; j <= segA; j++) {
+      const af = j / segA;
+      const a = notchHalf + af * (Math.PI * 2 - notchHalf * 2);
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      // Gentle cupped rim + delicate botanical radial ruffle along outer margin
+      const cupY = Math.pow(rf, 2.2) * 0.065 + Math.sin(a * 7.0) * Math.pow(rf, 2.4) * 0.018;
+      positions.push(x, cupY, z);
+      uvs.push(0.5 + Math.cos(a) * rf * 0.49, 0.5 + Math.sin(a) * rf * 0.49);
+    }
+  }
+  const stride = segA + 1;
+  for (let i = 0; i < segR; i++) {
+    for (let j = 0; j < segA; j++) {
+      const a = i * stride + j, b = (i + 1) * stride + j;
+      const c = (i + 1) * stride + j + 1, d = i * stride + j + 1;
+      indices.push(a, d, b, b, d, c);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+const padSpecs = [
+  { x:  1.15, z:  1.38, r: 0.96, rot: 0.7,  frogTarget: true  }, // Pad 0: Hero Front-Right Frog Pad!
+  { x: -1.55, z:  1.25, r: 0.92, rot: 2.3,  frogTarget: true  }, // Pad 1: Front-Left Jump Pad!
+  { x:  2.75, z: -0.32, r: 0.98, rot: 4.1,  frogTarget: true  }, // Pad 2: Right-Mid Jump Pad!
+  { x: -0.25, z: -1.62, r: 0.88, rot: 5.2,  frogTarget: true  }, // Pad 3: Rear-Center Jump Pad!
+  { x:  2.28, z: -1.58, r: 0.82, rot: 1.4,  frogTarget: false }, // Pad 4: Lotus Host
+  { x: -2.65, z:  0.48, r: 0.80, rot: 3.5,  frogTarget: false }, // Pad 5: Lotus Host
+  { x:  3.52, z:  0.85, r: 0.66, rot: 0.2,  frogTarget: false }, // Pad 6: Accent small pad
+  { x: -0.58, z:  2.25, r: 0.62, rot: 2.9,  frogTarget: false }, // Pad 7: Front-edge small pad
+];
+
+padSpecs.forEach((ps, idx) => {
+  const pg = new THREE.Group();
+  pg.position.set(ps.x, WATER_Y + 0.068, ps.z);
+  const leaf = new THREE.Mesh(makeSculptedLilyPadGeo(ps.r), idx % 2 === 0 ? padMatA : padMatB);
+  leaf.rotation.y = ps.rot;
+  leaf.castShadow = true;
+  leaf.receiveShadow = true;
+  pg.add(leaf);
+
+  // Rolling crystal water dew pearls resting inside leaf cup (except frog starting center)
+  if (idx !== 0) {
+    for (let d = 0; d < 2; d++) {
+      const da = ps.rot + 1.2 + d * 1.9;
+      const dr = ps.r * (0.28 + d * 0.24);
+      const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.036 - d * 0.01, 12, 10), dewPearlMat);
+      pearl.scale.set(1.15, 0.72, 1.15);
+      pearl.position.set(Math.cos(da) * dr, 0.042, Math.sin(da) * dr);
+      pg.add(pearl);
+    }
+  }
+
+  // Graceful curved underwater lotus stem plunging to sandy riverbed!
+  const stemCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(ps.x, WATER_Y + 0.055, ps.z),
+    new THREE.Vector3(ps.x + Math.sin(idx * 1.7) * 0.22, -0.08, ps.z + Math.cos(idx * 1.3) * 0.20),
+    new THREE.Vector3(ps.x + Math.sin(idx * 2.1) * 0.14, BED_Y + 0.02, ps.z + Math.cos(idx * 1.9) * 0.14),
+  ]);
+  const stem = new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 12, 0.028, 8, false), stemMat);
+  diorama.add(stem);
+
+  diorama.add(pg);
+  lilyPads.push({ ...ps, group: pg, dip: 0, dipVel: 0, phase: idx * 0.95 });
+});
+
+// Multi-Tiered Sculpted Blooming Lotus Flowers (22 individually curved spoon petals per blossom!)
+const lotusPetalMats = [
+  new THREE.MeshStandardMaterial({
+    map: lotusPetalTexA, emissive: '#FF86AA', emissiveIntensity: 0.08,
+    roughness: 0.36, side: THREE.DoubleSide
+  }),
+  new THREE.MeshStandardMaterial({
+    map: lotusPetalTexB, emissive: '#FF6B98', emissiveIntensity: 0.08,
+    roughness: 0.34, side: THREE.DoubleSide
+  }),
+];
+const lotusPodMat = new THREE.MeshStandardMaterial({ color: '#E8C44C', emissive: '#FFB838', emissiveIntensity: 0.15, roughness: 0.65 });
+const lotusSeedMat = new THREE.MeshStandardMaterial({ color: '#6E4C24', roughness: 0.78 });
+const lotusFlowers = [];
+
+function makeSculptedPetalGeo(length, width, cupDepth, curlOut) {
+  const segL = 10, segW = 6;
+  const geo = new THREE.BufferGeometry();
+  const positions = [], uvs = [], indices = [];
+  for (let i = 0; i <= segL; i++) {
+    const v = i / segL; // 0 = base, 1 = pointed tip
+    // Classic lotus petal silhouette: narrow base -> plump graceful belly -> delicate pointed tip!
+    const envW = Math.sin(Math.pow(v, 0.68) * Math.PI) * width;
+    const yArch = v * length;
+    const zCurl = Math.sin(v * Math.PI * 0.85) * curlOut - Math.pow(v, 2.2) * (curlOut * 0.45);
+    for (let j = 0; j <= segW; j++) {
+      const u = j / segW; // 0..1 across width
+      const s = (u - 0.5) * 2.0; // -1..1
+      const x = s * envW * 0.5;
+      // Spoon-shaped crosswise cupping!
+      const cup = (1.0 - s * s) * Math.sin(v * Math.PI) * cupDepth;
+      positions.push(x, yArch, zCurl - cup);
+      uvs.push(u, v);
+    }
+  }
+  const stride = segW + 1;
+  for (let i = 0; i < segL; i++) {
+    for (let j = 0; j < segW; j++) {
+      const a = i * stride + j, b = (i + 1) * stride + j;
+      const c = (i + 1) * stride + j + 1, d = i * stride + j + 1;
+      indices.push(a, b, d, b, c, d);
+    }
+  }
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+const outerPetalGeo = makeSculptedPetalGeo(0.56, 0.29, 0.085, 0.24);
+const midPetalGeo   = makeSculptedPetalGeo(0.48, 0.25, 0.080, 0.16);
+const innerPetalGeo = makeSculptedPetalGeo(0.38, 0.20, 0.070, 0.08);
+
+function createLotusFlower(lx, lz, scale = 1.0, isBud = false, liftY = 0.22) {
+  const fg = new THREE.Group();
+  const baseY = WATER_Y + liftY;
+  fg.position.set(lx, baseY, lz);
+  fg.scale.setScalar(scale);
+
+  // Golden inverted-cone lotus seedpod center (LatheGeometry -Y -> +Y)
+  const podPts = [
+    new THREE.Vector2(0.001, 0.0),
+    new THREE.Vector2(0.06, 0.04),
+    new THREE.Vector2(0.13, 0.18),
+    new THREE.Vector2(0.11, 0.21),
+    new THREE.Vector2(0.001, 0.20)
+  ];
+  const pod = new THREE.Mesh(new THREE.LatheGeometry(podPts, 16), lotusPodMat);
+  fg.add(pod);
+  if (!isBud) {
+    // Tiny lotus seeds embedded on top of golden receptacle + stamen halo
+    for (let s = 0; s < 6; s++) {
+      const sa = (s / 6) * Math.PI * 2;
+      const seed = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), lotusSeedMat);
+      seed.position.set(Math.cos(sa) * 0.065, 0.205, Math.sin(sa) * 0.065);
+      fg.add(seed);
+    }
+    for (let st = 0; st < 16; st++) {
+      const sa = (st / 16) * Math.PI * 2;
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), lotusPodMat);
+      tip.position.set(Math.cos(sa) * 0.145, 0.24, Math.sin(sa) * 0.145);
+      fg.add(tip);
+    }
+  }
+
+  // 3 concentric tiers of sculpted petals (22 petals for full bloom, 8 closed petals for bud!)
+  const tiers = isBud
+    ? [{ count: 8, geo: innerPetalGeo, tilt: 0.22, rad: 0.04, mat: lotusPetalMats[1], y: 0.02 }]
+    : [
+        { count: 8, geo: outerPetalGeo, tilt: 1.04, rad: 0.08, mat: lotusPetalMats[0], y: 0.02 },
+        { count: 8, geo: midPetalGeo,   tilt: 0.68, rad: 0.06, mat: lotusPetalMats[1], y: 0.05 },
+        { count: 6, geo: innerPetalGeo, tilt: 0.34, rad: 0.04, mat: lotusPetalMats[0], y: 0.08 },
+      ];
+  tiers.forEach((tr, ti) => {
+    for (let p = 0; p < tr.count; p++) {
+      const a = (p / tr.count) * Math.PI * 2 + ti * 0.39;
+      const pm = new THREE.Mesh(tr.geo, tr.mat);
+      pm.rotation.order = 'YXZ';
+      pm.rotation.y = a;
+      pm.rotation.x = tr.tilt;
+      pm.position.set(Math.sin(a) * tr.rad, tr.y, Math.cos(a) * tr.rad);
+      pm.castShadow = true;
+      fg.add(pm);
+    }
+  });
+
+  // Tiny warm lotus glow light for Night lantern effect!
+  const glowLight = !isBud ? new THREE.PointLight('#FF98BC', 0.0, 5.0, 1.6) : null;
+  if (glowLight) { glowLight.position.set(0, 0.35, 0); fg.add(glowLight); }
+
+  // Curved underwater flower stem rising gracefully out of the pond!
+  const sCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(lx, baseY, lz),
+    new THREE.Vector3(lx + 0.12, 0.05, lz - 0.10),
+    new THREE.Vector3(lx + 0.06, BED_Y + 0.02, lz - 0.06),
+  ]);
+  diorama.add(new THREE.Mesh(new THREE.TubeGeometry(sCurve, 12, 0.024, 8, false), stemMat));
+
+  diorama.add(fg);
+  lotusFlowers.push({ group: fg, glowLight, baseY, phase: lx * 1.4 + lz });
+}
+
+createLotusFlower( 2.42, -1.78, 1.08, false, 0.28); // Hero Back-Right Blooming Lotus (clear above Pad 4!)
+createLotusFlower(-2.82,  0.18, 1.00, false, 0.26); // Hero Front-Left Blooming Lotus (clear above Pad 5!)
+createLotusFlower( 0.56, -2.02, 0.88, false, 0.24); // Rear Center Blooming Lotus!
+createLotusFlower( 1.92, -0.96, 0.74, true,  0.30); // Graceful Unopened Lotus Bud!
+createLotusFlower(-2.06,  0.88, 0.70, true,  0.28); // Second Lotus Bud!
+
+// =====================================================================
+// 9. SCULPTED SINUOUS JAPANESE KOI FISH (7 Lifelike Nishikigoi + Feeding AI!)
+// =====================================================================
+const koiList = [];
+
+// Build a smooth sculpted koi body mesh (18 spine rings x 16 radial segs) storing rest coords for real-time S-wave flexing!
+function buildSculptedKoiBodyGeo(len = 0.96) {
+  const segZ = 18, segR = 16;
+  const positions = [], uvs = [], indices = [];
+  const restData = []; // [bx, by, bz, tFromNose]
+
+  // Plump authentic Japanese Nishikigoi cross-section profile from nose (t=0, z=+len*0.48) to tail (t=1, z=-len*0.52)
+  const profileR = [
+    0.004, 0.058, 0.098, 0.132, 0.156, 0.168, 0.170, 0.162, 0.148,
+    0.130, 0.110, 0.090, 0.072, 0.056, 0.044, 0.036, 0.030, 0.024, 0.012
+  ];
+  for (let i = 0; i <= segZ; i++) {
+    const t = i / segZ; // 0 = nose, 1 = tail base
+    const z = (0.48 - t) * len;
+    const rad = profileR[i] * (len / 0.96);
+    const rx = rad * 0.74; // Graceful plump koi width (clearly readable from top & side!)
+    const ry = rad * 0.94;
+    const yArch = Math.sin(t * Math.PI) * 0.018;
+    for (let j = 0; j <= segR; j++) {
+      const u = j / segR; // 0..1 around circumference (0.5 = dorsal ridge!)
+      const ang = (u - 0.5) * Math.PI * 2; // ang=0 -> +Y top dorsal ridge!
+      const x = Math.sin(ang) * rx;
+      const y = Math.cos(ang) * ry + yArch;
+      positions.push(x, y, z);
+      uvs.push(u, 1.0 - t); // v=1 nose (canvas top), v=0 tail (canvas bottom)
+      restData.push([x, y, z, t]);
+    }
+  }
+  const stride = segR + 1;
+  for (let i = 0; i < segZ; i++) {
+    for (let j = 0; j < segR; j++) {
+      const a = i * stride + j, b = (i + 1) * stride + j;
+      const c = (i + 1) * stride + j + 1, d = i * stride + j + 1;
+      indices.push(a, b, d, b, c, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return { geo, restData };
+}
+
+// Graceful flowing double-lobed veil caudal tail (flexing smoothly behind body!)
+function buildKoiTailGeo() {
+  const segL = 7, segH = 8;
+  const geo = new THREE.PlaneGeometry(0.36, 0.34, segL, segH);
+  geo.translate(-0.18, 0, 0); // runs from x=0 (base) to x=-0.36 (trailing tips)
+  const pos = geo.attributes.position;
+  const rest = [];
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i); // 0 .. -0.36
+    const y = pos.getY(i); // -0.17 .. +0.17
+    const t = Math.max(0, Math.min(1, -x / 0.36));
+    const sy = y * (0.28 + Math.pow(t, 0.72) * 0.92);
+    // Swallowtail V-notch cutout at center trailing edge!
+    const absYNorm = Math.min(1, Math.abs(y) / 0.17);
+    const notchPull = (1.0 - Math.pow(absYNorm, 1.2)) * t * 0.11;
+    const nx = x + notchPull;
+    // Map (nx, sy, 0) -> (0, sy, nx) so tail trails cleanly along -Z!
+    pos.setXYZ(i, 0, sy, nx);
+    rest.push([0, sy, nx, t]);
+  }
+  geo.computeVertexNormals();
+  return { geo, rest };
+}
+
+// Wide graceful fan-shaped koi pectoral fin!
+const koiPecShape = new THREE.Shape();
+koiPecShape.moveTo(0, 0.04);
+koiPecShape.quadraticCurveTo(0.14, 0.08, 0.25, -0.02);
+koiPecShape.quadraticCurveTo(0.18, -0.14, 0.02, -0.11);
+koiPecShape.closePath();
+const sharedKoiPecGeo = new THREE.ShapeGeometry(koiPecShape, 10);
+sharedKoiPecGeo.rotateX(Math.PI / 2);
+
+// Flowing dorsal ridge fin
+const koiDorsalShape = new THREE.Shape();
+koiDorsalShape.moveTo(0.18, 0.0);
+koiDorsalShape.quadraticCurveTo(0.02, 0.14, -0.22, 0.09);
+koiDorsalShape.quadraticCurveTo(-0.24, 0.02, -0.18, 0.0);
+koiDorsalShape.closePath();
+const sharedKoiDorsalGeo = new THREE.ShapeGeometry(koiDorsalShape, 10);
+sharedKoiDorsalGeo.rotateY(-Math.PI / 2);
+
+const eyeWMat = new THREE.MeshBasicMaterial({ color: '#FFFFFF' });
+const eyePMat = new THREE.MeshBasicMaterial({ color: '#101518' });
+
+function createSculptedKoi(breed, scale = 1.0) {
+  const g = new THREE.Group();
+  const { geo: bodyGeo, restData: bodyRest } = buildSculptedKoiBodyGeo(0.96);
+  const { geo: tailGeo, rest: tailRest } = buildKoiTailGeo();
+
+  const bodyMat = new THREE.MeshStandardMaterial({
+    map: koiTextures[breed],
+    emissive: breed === 'ogon' ? '#F59B08' : '#E8482C',
+    emissiveIntensity: 0.22,
+    roughness: 0.18,
+    metalness: breed === 'ogon' ? 0.28 : 0.06
+  });
+  const finMat = new THREE.MeshStandardMaterial({
+    map: breed === 'ogon' ? koiFinGoldTex : koiFinWhiteTex,
+    emissive: breed === 'ogon' ? '#F2B840' : '#FFE8DC',
+    emissiveIntensity: 0.16,
+    roughness: 0.25,
+    transparent: true,
+    opacity: 0.88,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+
+  const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+  bodyMesh.castShadow = true;
+  bodyMesh.renderOrder = 4;
+  g.add(bodyMesh);
+
+  const tailMesh = new THREE.Mesh(tailGeo, finMat);
+  tailMesh.position.set(0, 0, -0.49);
+  tailMesh.renderOrder = 5;
+  g.add(tailMesh);
+
+  const dorsal = new THREE.Mesh(sharedKoiDorsalGeo, finMat);
+  dorsal.position.set(0, 0.135, 0.02);
+  dorsal.renderOrder = 5;
+  g.add(dorsal);
+
+  // Pair of wide fan-shaped silky pectoral fins + tiny pelvic fins
+  const pecL = new THREE.Mesh(sharedKoiPecGeo, finMat);
+  pecL.position.set(0.088, -0.055, 0.16);
+  pecL.rotation.set(0.12, -0.25, -0.15);
+  pecL.renderOrder = 5;
+  g.add(pecL);
+  const pecR = new THREE.Mesh(sharedKoiPecGeo, finMat);
+  pecR.scale.x = -1;
+  pecR.position.set(-0.088, -0.055, 0.16);
+  pecR.rotation.set(0.12, 0.25, 0.15);
+  pecR.renderOrder = 5;
+  g.add(pecR);
+
+  // Glossy spherical koi eyes + delicate curved barbels (胡须) on snout!
+  const barbelMat = new THREE.MeshStandardMaterial({ color: breed === 'ogon' ? '#E8A830' : '#F4C8B4', roughness: 0.5 });
+  [-1, 1].forEach(side => {
+    const ew = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), eyeWMat);
+    ew.position.set(side * 0.072, 0.042, 0.325);
+    g.add(ew);
+    const ep = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 8), eyePMat);
+    ep.position.set(side * 0.086, 0.044, 0.332);
+    g.add(ep);
+
+    const bCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side * 0.048, -0.01, 0.42),
+      new THREE.Vector3(side * 0.085, -0.04, 0.46),
+      new THREE.Vector3(side * 0.105, -0.075, 0.43),
+    ]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(bCurve, 6, 0.007, 5, false), barbelMat));
+  });
+
+  g.scale.setScalar(scale);
+  diorama.add(g);
+  return {
+    group: g, bodyGeo, bodyRest, tailGeo, tailRest, dorsal, pecL, pecR, bodyMat,
+    breed, scale
+  };
+}
+
+// 7 Vivid Sculpted Koi positioned in OPEN crystal swimming lanes so red, vermilion & 24K gold koi pop from EVERY angle!
+const koiConfigs = [
+  { breed: 'benigoi', sc: 1.38, x:  0.15, z:  2.42, y:  0.22, heading:  1.15, spd: 0.90, turnBias: -0.35 },
+  { breed: 'kohaku',  sc: 1.34, x:  2.25, z:  2.05, y:  0.18, heading: -0.75, spd: 0.92, turnBias:  0.40 },
+  { breed: 'ogon',    sc: 1.30, x: -2.15, z:  2.15, y:  0.20, heading:  0.85, spd: 0.86, turnBias: -0.38 },
+  { breed: 'sanke',   sc: 1.28, x:  0.05, z: -0.15, y:  0.18, heading:  0.45, spd: 0.88, turnBias:  0.42 },
+  { breed: 'benigoi', sc: 1.22, x:  1.65, z: -0.58, y:  0.14, heading: -1.35, spd: 0.86, turnBias:  0.44 },
+  { breed: 'ogon',    sc: 1.20, x: -0.95, z: -0.35, y:  0.10, heading:  2.25, spd: 0.84, turnBias: -0.44 },
+  { breed: 'kohaku',  sc: 1.16, x:  3.35, z:  0.22, y:  0.12, heading: -2.45, spd: 0.90, turnBias:  0.42 },
+];
+koiConfigs.forEach((kc, idx) => {
+  const kObj = createSculptedKoi(kc.breed, kc.sc);
+  kObj.group.position.set(kc.x, kc.y, kc.z);
+  kObj.group.rotation.y = kc.heading;
+  koiList.push({
+    ...kObj,
+    x: kc.x, z: kc.z, baseY: kc.y, y: kc.y,
+    heading: kc.heading, speed: kc.spd, baseSpeed: kc.spd,
+    turnBias: kc.turnBias, swimPhase: idx * 1.4,
+    excite: 0.0
+  });
+});
+
+// =====================================================================
+// 10. SCULPTED ADORABLE 3D FROG (Breathing, Blinking, Croaking & Leaping Between Lily Pads!)
+// =====================================================================
+const frogGroup = new THREE.Group();
+diorama.add(frogGroup);
+
+const frogSkinMat = new THREE.MeshStandardMaterial({ map: frogTex, roughness: 0.34, metalness: 0.04 });
+const frogLimbMat = new THREE.MeshStandardMaterial({ color: '#5EC64D', roughness: 0.38 });
+const frogThroatMat = new THREE.MeshStandardMaterial({
+  color: '#F6F7CE', roughness: 0.32, transparent: true, opacity: 0.92
+});
+const cheekMat = new THREE.MeshStandardMaterial({ color: '#FF909A', roughness: 0.55 });
+const irisMat = new THREE.MeshStandardMaterial({ color: '#F5C838', roughness: 0.18 });
+const shineMat = new THREE.MeshBasicMaterial({ color: '#FFFFFF' });
+
+// Plump pear-shaped frog torso via LatheGeometry (-Y -> +Y outward normals!)
+const frogTorsoPts = [
+  new THREE.Vector2(0.001, -0.28),
+  new THREE.Vector2(0.18,  -0.25),
+  new THREE.Vector2(0.27,  -0.12),
+  new THREE.Vector2(0.28,   0.04),
+  new THREE.Vector2(0.24,   0.18),
+  new THREE.Vector2(0.17,   0.28),
+  new THREE.Vector2(0.001,  0.32),
+];
+const frogTorsoGeo = new THREE.LatheGeometry(frogTorsoPts, 24);
+frogTorsoGeo.rotateX(Math.PI / 2 - 0.34); // Cute sitting upright posture!
+frogTorsoGeo.scale(1.08, 0.88, 1.0);
+const frogBody = new THREE.Mesh(frogTorsoGeo, frogSkinMat);
+frogBody.position.set(0, 0.24, 0);
+frogBody.castShadow = true;
+frogGroup.add(frogBody);
+
+// Smooth rounded snout/head blending seamlessly into torso
+const frogHead = new THREE.Mesh(new THREE.SphereGeometry(0.24, 22, 16), frogSkinMat);
+frogHead.scale.set(1.16, 0.82, 1.05);
+frogHead.position.set(0, 0.37, 0.17);
+frogHead.castShadow = true;
+frogGroup.add(frogHead);
+
+// Dedicated smooth creamy-ivory chest/belly patch tucked neatly on the FRONT underside (never peeks out back!)
+const frogBellyMat = new THREE.MeshStandardMaterial({ color: '#F5F7D2', roughness: 0.42 });
+const frogBelly = new THREE.Mesh(new THREE.SphereGeometry(0.205, 18, 14), frogBellyMat);
+frogBelly.scale.set(0.95, 0.78, 0.70);
+frogBelly.position.set(0, 0.19, 0.12);
+frogGroup.add(frogBelly);
+
+// Inflatable throat vocal sac (puffs out when ribbiting!)
+const vocalSac = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), frogThroatMat);
+vocalSac.position.set(0, 0.26, 0.27);
+vocalSac.scale.set(1.1, 0.85, 0.85);
+frogGroup.add(vocalSac);
+
+// Cute coral cheek blushes + curved smile arc
+[-1, 1].forEach(side => {
+  const ch = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), cheekMat);
+  ch.scale.set(1.2, 0.72, 0.55);
+  ch.position.set(side * 0.21, 0.33, 0.28);
+  frogGroup.add(ch);
+});
+const smileCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-0.14, 0.33, 0.35),
+  new THREE.Vector3( 0.00, 0.30, 0.415),
+  new THREE.Vector3( 0.14, 0.33, 0.35),
+]);
+frogGroup.add(new THREE.Mesh(new THREE.TubeGeometry(smileCurve, 12, 0.009, 6, false), new THREE.MeshBasicMaterial({ color: '#1F4B24' })));
+
+// Big Expressive Glossy Bulging Eyes + Animated Eyelids!
+const frogEyelids = [];
+[-1, 1].forEach(side => {
+  const eg = new THREE.Group();
+  eg.position.set(side * 0.135, 0.52, 0.24);
+  const socket = new THREE.Mesh(new THREE.SphereGeometry(0.095, 16, 12), frogLimbMat);
+  eg.add(socket);
+  const iris = new THREE.Mesh(new THREE.SphereGeometry(0.072, 14, 12), irisMat);
+  iris.position.set(side * 0.024, 0.010, 0.046);
+  eg.add(iris);
+  const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10), eyePMat);
+  pupil.position.set(side * 0.036, 0.012, 0.072);
+  eg.add(pupil);
+  const glint = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), shineMat);
+  glint.position.set(side * 0.045, 0.032, 0.105);
+  eg.add(glint);
+  const lid = new THREE.Mesh(new THREE.SphereGeometry(0.099, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), frogLimbMat);
+  lid.rotation.x = -1.25; // Open by default, rotates forward when blinking!
+  eg.add(lid);
+  frogEyelids.push(lid);
+  frogGroup.add(eg);
+});
+
+// Muscular Folded Hind Legs & Webbed Feet + Front Arms (animated during mid-air leap!)
+const frogHindLegs = [];
+[-1, 1].forEach(side => {
+  const legG = new THREE.Group();
+  legG.position.set(side * 0.23, 0.15, -0.06);
+  const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.088, 0.18, 6, 12), frogLimbMat);
+  thigh.rotation.set(0.85, side * 0.35, side * 0.45);
+  thigh.castShadow = true;
+  legG.add(thigh);
+  const calf = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.18, 6, 10), frogLimbMat);
+  calf.position.set(side * 0.04, -0.08, -0.06);
+  calf.rotation.set(-0.95, 0, side * 0.2);
+  legG.add(calf);
+  // Smooth webbed hind foot pad
+  const foot = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), frogLimbMat);
+  foot.scale.set(1.2, 0.32, 1.45);
+  foot.position.set(side * 0.09, -0.12, 0.06);
+  legG.add(foot);
+  frogGroup.add(legG);
+  frogHindLegs.push({ group: legG, side });
+
+  // Cute front arm resting on lily pad
+  const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.17, 6, 10), frogLimbMat);
+  arm.position.set(side * 0.19, 0.14, 0.20);
+  arm.rotation.set(-0.35, 0, -side * 0.28);
+  arm.castShadow = true;
+  frogGroup.add(arm);
+  const hand = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), frogLimbMat);
+  hand.scale.set(1.15, 0.38, 1.25);
+  hand.position.set(side * 0.16, 0.045, 0.26);
+  frogGroup.add(hand);
+});
+
+frogGroup.scale.setScalar(0.84);
+let frogPadIdx = 0;
+let frogJump = { active: false, t: 0, dur: 0.85, from: new THREE.Vector3(), to: new THREE.Vector3(), targetIdx: 0 };
+let frogCroakAnim = 0.0;
+let frogBlinkTimer = 2.5;
+frogGroup.position.set(lilyPads[0].x, WATER_Y + 0.10, lilyPads[0].z);
+frogGroup.rotation.y = -0.65;
+
+// =====================================================================
+// 11. TRANSLUCENT WOBBLY OVAL JELLY POND (Custom GLSL Surface + Oval Glass Wall!)
+// =====================================================================
+const MAX_RIPPLES = 6;
+const rippleData = Array.from({ length: MAX_RIPPLES }, () => new THREE.Vector4(0, 0, -99, 0));
+let rippleCursor = 0;
+let jellyJiggleAmp = 0.0;
+
+const waterUniforms = {
+  uTime: { value: 0 },
+  uDeepColor: { value: new THREE.Color('#1FA284') },
+  uShallowColor: { value: new THREE.Color('#74ECD0') },
+  uFoamColor: { value: new THREE.Color('#FFFFFF') },
+  uSunDir: { value: new THREE.Vector3(0.55, 0.82, 0.45).normalize() },
+  uOpacity: { value: 0.15 },
+  uJiggle: { value: 0.0 },
+  uBio: { value: 0.0 },
+  uRipples: { value: rippleData },
+  uOvalR: { value: new THREE.Vector2(RX, RZ) }
+};
+
+// High-res polar oval water surface (ZERO square corners!)
+function buildOvalWaterTopGeo() {
+  const rings = 48, segs = 96;
+  const positions = [], uvs = [], indices = [];
+  for (let i = 0; i <= rings; i++) {
+    const rf = i / rings;
+    for (let j = 0; j <= segs; j++) {
+      const a = (j / segs) * Math.PI * 2;
+      const x = Math.cos(a) * RX * rf;
+      const z = Math.sin(a) * RZ * rf;
+      positions.push(x, 0, z);
+      uvs.push(rf, j / segs);
+    }
+  }
+  const stride = segs + 1;
+  for (let i = 0; i < rings; i++) {
+    for (let j = 0; j < segs; j++) {
+      const a = i * stride + j, b = (i + 1) * stride + j;
+      const c = (i + 1) * stride + j + 1, d = i * stride + j + 1;
+      indices.push(a, d, b, b, d, c);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+const waterTopMat = new THREE.ShaderMaterial({
+  uniforms: waterUniforms,
+  transparent: true,
+  depthWrite: false,
+  vertexShader: `
+    uniform float uTime;
+    uniform float uJiggle;
+    uniform vec4 uRipples[6];
+    varying vec3 vWorldPos;
+    varying vec2 vUv;
+    varying float vWave;
+    varying float vRippleGlow;
+
+    void main() {
+      vUv = uv;
+      vec3 pos = position;
+      float w = sin(pos.x * 0.95 + uTime * 1.55) * cos(pos.z * 0.95 + uTime * 1.25) * 0.026
+              + sin((pos.x - pos.z) * 1.45 + uTime * 2.1) * 0.012;
+      // Elastic whole-jelly dome bounce when poked or splashed!
+      w += sin(uTime * 13.5) * uJiggle * 0.075 * cos(vUv.x * 1.45);
+
+      float rGlow = 0.0;
+      for (int i = 0; i < 6; i++) {
+        vec4 r = uRipples[i];
+        float age = uTime - r.z;
+        if (age > 0.0 && age < 3.5) {
+          float dist = length(pos.xz - r.xy);
+          float ring = dist - age * 2.45;
+          float env = exp(-age * 1.15) * exp(-abs(ring) * 2.4);
+          w += sin(ring * 8.6) * env * 0.13 * r.w;
+          rGlow += max(0.0, cos(ring * 6.0)) * env * r.w;
+        }
+      }
+      pos.y += w;
+      vWave = w;
+      vRippleGlow = clamp(rGlow, 0.0, 1.5);
+      vec4 wp = modelMatrix * vec4(pos, 1.0);
+      vWorldPos = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    uniform vec3 uDeepColor;
+    uniform vec3 uShallowColor;
+    uniform vec3 uFoamColor;
+    uniform vec3 uSunDir;
+    uniform float uOpacity;
+    uniform float uBio;
+    varying vec3 vWorldPos;
+    varying vec2 vUv;
+    varying float vWave;
+    varying float vRippleGlow;
+
+    void main() {
+      vec3 dx = dFdx(vWorldPos);
+      vec3 dy = dFdy(vWorldPos);
+      vec3 N = normalize(cross(dy, dx));
+      vec3 V = normalize(cameraPosition - vWorldPos);
+      vec3 L = normalize(uSunDir);
+      vec3 H = normalize(L + V);
+
+      float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.7);
+      float spec = pow(max(dot(N, H), 0.0), 78.0) * 1.32;
+
+      vec3 baseCol = mix(uShallowColor, uDeepColor, smoothstep(0.18, 0.94, vUv.x));
+      // Crisp oval crystal meniscus highlight around pond rim
+      float rimHi = smoothstep(0.91, 0.995, vUv.x) * 0.65;
+
+      vec3 col = mix(baseCol, uFoamColor, clamp(rimHi * 0.65 + vRippleGlow * 0.68, 0.0, 0.92));
+      col += uFoamColor * spec;
+      col += mix(vec3(0.75, 1.0, 0.94), vec3(0.28, 0.98, 0.88), uBio) * fresnel * 0.34;
+
+      // Glowing bioluminescent cyan-mint ripples in Moonlit Firefly Night!
+      if (uBio > 0.01) {
+        col += vec3(0.22, 0.98, 0.88) * (vRippleGlow * 1.45 + max(0.0, vWave) * 2.8 + rimHi * 0.45) * uBio;
+      }
+
+      float alpha = clamp(uOpacity + fresnel * 0.24 + rimHi * 0.32 + vRippleGlow * 0.34 + spec * 0.55, 0.0, 0.92);
+      gl_FragColor = vec4(col, alpha);
+    }
+  `
+});
+
+const waterTopMesh = new THREE.Mesh(buildOvalWaterTopGeo(), waterTopMat);
+waterTopMesh.position.y = WATER_Y;
+waterTopMesh.renderOrder = 20;
+diorama.add(waterTopMesh);
+
+// Crystal-Clear Translucent Oval Jelly Side Wall (Ultra-clear side aquarium view of koi & pebbles!)
+const waterH = WATER_Y - BED_Y;
+const sideWallGeo = new THREE.CylinderGeometry(1, 1, waterH, 80, 1, true);
+sideWallGeo.scale(RX, 1, RZ);
+
+const sideWallUniforms = {
+  uTime: waterUniforms.uTime,
+  uTopColor: { value: new THREE.Color('#82F0D4') },
+  uBotColor: { value: new THREE.Color('#1FA084') },
+  uOpacity: { value: 0.15 },
+  uBio: { value: 0.0 }
+};
+const sideWallMat = new THREE.ShaderMaterial({
+  uniforms: sideWallUniforms,
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  vertexShader: `
+    varying vec2 vUv;
+    varying vec3 vWorldPos;
+    varying vec3 vWorldNormal;
+    void main() {
+      vUv = uv;
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldPos = wp.xyz;
+      vWorldNormal = normalize(mat3(modelMatrix) * normal);
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    uniform vec3 uTopColor;
+    uniform vec3 uBotColor;
+    uniform float uOpacity;
+    uniform float uBio;
+    varying vec2 vUv;
+    varying vec3 vWorldPos;
+    varying vec3 vWorldNormal;
+    void main() {
+      vec3 N = normalize(vWorldNormal);
+      vec3 V = normalize(cameraPosition - vWorldPos);
+      float fresnel = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 2.2);
+      vec3 col = mix(uBotColor, uTopColor, vUv.y);
+      float meniscus = smoothstep(0.86, 0.99, vUv.y) * 0.62;
+      float sheen = pow(0.5 + 0.5 * sin(vUv.x * 26.0 + uTime * 1.4 + vUv.y * 3.0), 4.0) * 0.14;
+      col += mix(vec3(1.0), vec3(0.32, 1.0, 0.90), uBio) * (meniscus + sheen + fresnel * 0.36);
+      gl_FragColor = vec4(col, clamp(uOpacity + meniscus * 0.30 + fresnel * 0.22, 0.0, 0.88));
+    }
+  `
+});
+const sideWallMesh = new THREE.Mesh(sideWallGeo, sideWallMat);
+sideWallMesh.position.y = BED_Y + waterH / 2;
+sideWallMesh.renderOrder = 22;
+diorama.add(sideWallMesh);
+
+// =====================================================================
+// 12. INTERACTIVE FLOATING KOI PELLETS, SPLASH DROPLETS & NIGHT FIREFLIES!
+// =====================================================================
+const foodPellets = [];
+const splashDrops = [];
+const pelletGeo = new THREE.SphereGeometry(0.055, 8, 6);
+const pelletMat = new THREE.MeshStandardMaterial({ color: '#E8A842', roughness: 0.48, emissive: '#D88A20', emissiveIntensity: 0.22 });
+const dropGeo = new THREE.SphereGeometry(0.042, 8, 6);
+
+function spawnRippleAndSplash(lx, lz, amp = 1.0, dropFood = false) {
+  const nowT = clock.getElapsedTime();
+  rippleData[rippleCursor % MAX_RIPPLES].set(lx, lz, nowT, amp);
+  rippleCursor++;
+  jellyJiggleAmp = Math.min(1.5, jellyJiggleAmp + 0.72 * amp);
+  playJellyPlop(amp);
+
+  const isNight = currentMode === 'night';
+  for (let i = 0; i < 14; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const spd = 0.65 + Math.random() * 1.45;
+    const m = new THREE.Mesh(
+      dropGeo,
+      new THREE.MeshBasicMaterial({ color: isNight ? '#58FFE8' : '#FFFFFF', transparent: true, opacity: 0.92 })
+    );
+    m.position.set(lx, WATER_Y + 0.04, lz);
+    m.scale.setScalar(0.65 + Math.random() * 0.95);
+    diorama.add(m);
+    splashDrops.push({ mesh: m, vx: Math.cos(a) * spd, vy: 1.55 + Math.random() * 1.6, vz: Math.sin(a) * spd, life: 0, maxLife: 0.55 + Math.random() * 0.28 });
+  }
+
+  if (dropFood) {
+    const cnt = 3;
+    for (let f = 0; f < cnt; f++) {
+      if (foodPellets.length >= 12) break;
+      const fx = lx + (Math.random() - 0.5) * 0.65;
+      const fz = lz + (Math.random() - 0.5) * 0.65;
+      // Clamp safely inside oval pond
+      const norm = Math.hypot(fx / (RX - 0.8), fz / (RZ - 0.8));
+      const cx = norm > 1 ? fx / norm : fx;
+      const cz = norm > 1 ? fz / norm : fz;
+      const pm = new THREE.Mesh(pelletGeo, pelletMat);
+      pm.position.set(cx, WATER_Y + 0.03, cz);
+      diorama.add(pm);
+      foodPellets.push({ mesh: pm, x: cx, z: cz, age: 0 });
+    }
+  }
+}
+
+function triggerFrogJump(nextPadIdx = null) {
+  if (frogJump.active) return;
+  const candidates = [0, 1, 2, 3].filter(i => i !== frogPadIdx);
+  const tgtIdx = nextPadIdx !== null ? nextPadIdx : candidates[Math.floor(Math.random() * candidates.length)];
+  const curPad = lilyPads[frogPadIdx];
+  const tgtPad = lilyPads[tgtIdx];
+  frogJump = {
+    active: true,
+    t: 0,
+    dur: 0.78,
+    from: new THREE.Vector3(curPad.x, WATER_Y + 0.10, curPad.z),
+    to: new THREE.Vector3(tgtPad.x, WATER_Y + 0.10, tgtPad.z),
+    targetIdx: tgtIdx
+  };
+  curPad.dipVel -= 1.8;
+  frogCroakAnim = 1.0;
+  playFrogRibbit();
+  // Face jump direction
+  frogGroup.rotation.y = Math.atan2(tgtPad.x - curPad.x, tgtPad.z - curPad.z);
+}
+
+// 38 Magical Pulsing Golden-Lime 3D Fireflies with Soft Additive Halos (bloom during Moonlit Firefly Night!)
+const fireflies = [];
+const ffGeo = new THREE.SphereGeometry(0.044, 8, 8);
+const ffHaloGeo = new THREE.SphereGeometry(0.145, 10, 8);
+for (let i = 0; i < 38; i++) {
+  const col = i % 3 === 0 ? '#78FFD0' : '#FFE862';
+  const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.0 });
+  const haloMat = new THREE.MeshBasicMaterial({
+    color: col, transparent: true, opacity: 0.0,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  });
+  const fg = new THREE.Group();
+  const core = new THREE.Mesh(ffGeo, mat);
+  const halo = new THREE.Mesh(ffHaloGeo, haloMat);
+  core.renderOrder = 26;
+  halo.renderOrder = 25;
+  fg.add(halo);
+  fg.add(core);
+  const ang = (i / 38) * Math.PI * 2;
+  const rad = 0.22 + (i % 7) * 0.125;
+  const bx = Math.cos(ang) * (RX * 0.94) * rad;
+  const bz = Math.sin(ang) * (RZ * 0.94) * rad;
+  const by = WATER_Y + 0.42 + (i % 5) * 0.44;
+  fg.position.set(bx, by, bz);
+  diorama.add(fg);
+  fireflies.push({ mesh: fg, mat, haloMat, bx, by, bz, phase: i * 1.37, spd: 0.8 + (i % 4) * 0.25 });
+}
+
+// Click Raycasting: Tap frog -> jump & ribbit; Tap pond -> drop koi food + jelly bounce!
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let downPos = { x: 0, y: 0 };
+renderer.domElement.addEventListener('pointerdown', e => { downPos.x = e.clientX; downPos.y = e.clientY; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 7) return;
+  pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+
+  if (raycaster.intersectObject(frogGroup, true).length > 0) {
+    triggerFrogJump();
+    return;
+  }
+  const hits = raycaster.intersectObject(waterTopMesh, false);
+  if (hits.length > 0) {
+    const lp = diorama.worldToLocal(hits[0].point.clone());
+    spawnRippleAndSplash(lp.x, lp.z, 1.05, true);
+  }
+});
+
+// =====================================================================
+// 13. THREE ATMOSPHERIC LIGHTING MODES (Matcha Day / Peach Sunset / Firefly Night)
+// =====================================================================
+let currentMode = 'day';
+let bioFactor = 0.0;
+
+const modeTargets = {
+  day: {
+    bg: new THREE.Color('#EFF5F0'),
+    hemiSky: new THREE.Color('#FFFFFF'),
+    hemiGnd: new THREE.Color('#CBD6C4'),
+    hemiInt: 1.02,
+    sunCol: new THREE.Color('#FFFDF2'),
+    sunInt: 1.82,
+    sunPos: new THREE.Vector3(11.5, 19.0, 9.5),
+    rimCol: new THREE.Color('#B8F8E8'),
+    rimInt: 0.56,
+    deepCol: new THREE.Color('#1FA284'),
+    shallowCol: new THREE.Color('#74ECD0'),
+    sideTop: new THREE.Color('#82F0D4'),
+    sideBot: new THREE.Color('#1FA084'),
+    bedTint: new THREE.Color('#FFFFFF'),
+    caustCol: new THREE.Color('#D8FFF2'),
+    caustOp: 0.34,
+    envInt: 0.46,
+    lanEm: 0.30,
+    lanLight: 0.0,
+    lotusEm: 0.08,
+    lotusLight: 0.0,
+    bio: 0.0,
+    bioLight: 0.0,
+    exposure: 0.98,
+    shadowOp: 0.14
+  },
+  sunset: {
+    bg: new THREE.Color('#321B26'),
+    hemiSky: new THREE.Color('#FFAA82'),
+    hemiGnd: new THREE.Color('#42202E'),
+    hemiInt: 0.62,
+    sunCol: new THREE.Color('#FF8844'),
+    sunInt: 2.25,
+    sunPos: new THREE.Vector3(-15.5, 6.2, 10.5),
+    rimCol: new THREE.Color('#FF6F90'),
+    rimInt: 0.95,
+    deepCol: new THREE.Color('#5A446E'),
+    shallowCol: new THREE.Color('#F59A74'),
+    sideTop: new THREE.Color('#F6A47E'),
+    sideBot: new THREE.Color('#4A365C'),
+    bedTint: new THREE.Color('#E8A688'),
+    caustCol: new THREE.Color('#FFD298'),
+    caustOp: 0.42,
+    envInt: 0.20,
+    lanEm: 2.9,
+    lanLight: 3.0,
+    lotusEm: 0.34,
+    lotusLight: 0.65,
+    bio: 0.10,
+    bioLight: 0.30,
+    exposure: 1.00,
+    shadowOp: 0.26
+  },
+  night: {
+    bg: new THREE.Color('#051018'),
+    hemiSky: new THREE.Color('#1A4358'),
+    hemiGnd: new THREE.Color('#051018'),
+    hemiInt: 0.25,
+    sunCol: new THREE.Color('#58AEE0'),
+    sunInt: 0.36,
+    sunPos: new THREE.Vector3(7.5, 15.0, -9.0),
+    rimCol: new THREE.Color('#32F5C8'),
+    rimInt: 1.05,
+    deepCol: new THREE.Color('#072A38'),
+    shallowCol: new THREE.Color('#14908A'),
+    sideTop: new THREE.Color('#24C4AC'),
+    sideBot: new THREE.Color('#05202C'),
+    bedTint: new THREE.Color('#1D4454'),
+    caustCol: new THREE.Color('#36F8DE'),
+    caustOp: 0.62,
+    envInt: 0.06,
+    lanEm: 4.2,
+    lanLight: 5.0,
+    lotusEm: 0.98,
+    lotusLight: 2.55,
+    bio: 1.0,
+    bioLight: 2.6,
+    exposure: 1.04,
+    shadowOp: 0.34
+  }
+};
+
+function setMode(mode, silent = false) {
+  if (!modeTargets[mode]) return;
+  currentMode = mode;
+  document.body.classList.remove('mode-day', 'mode-sunset', 'mode-night');
+  document.body.classList.add(`mode-${mode}`);
+  ['day', 'sunset', 'night'].forEach(m => document.getElementById(`btn-${m}`).classList.toggle('active', m === mode));
+  if (!silent) playModeChime(mode);
+}
+
+function snapModeImmediate(mode) {
+  setMode(mode, true);
+  const tgt = modeTargets[mode];
+  scene.background.copy(tgt.bg);
+  scene.environmentIntensity = tgt.envInt;
+  hemiLight.color.copy(tgt.hemiSky);
+  hemiLight.groundColor.copy(tgt.hemiGnd);
+  hemiLight.intensity = tgt.hemiInt;
+  sunLight.color.copy(tgt.sunCol);
+  sunLight.intensity = tgt.sunInt;
+  sunLight.position.copy(tgt.sunPos);
+  rimLight.color.copy(tgt.rimCol);
+  rimLight.intensity = tgt.rimInt;
+  waterUniforms.uDeepColor.value.copy(tgt.deepCol);
+  waterUniforms.uShallowColor.value.copy(tgt.shallowCol);
+  sideWallUniforms.uTopColor.value.copy(tgt.sideTop);
+  sideWallUniforms.uBotColor.value.copy(tgt.sideBot);
+  bedMesh.material.color.copy(tgt.bedTint);
+  causticsUniforms.uColor.value.copy(tgt.caustCol);
+  causticsUniforms.uOpacity.value = tgt.caustOp;
+  lanternGlowMat.emissiveIntensity = tgt.lanEm;
+  lanternLight.intensity = tgt.lanLight;
+  lotusPetalMats.forEach(m => m.emissiveIntensity = tgt.lotusEm);
+  lotusFlowers.forEach(lf => { if (lf.glowLight) lf.glowLight.intensity = tgt.lotusLight; });
+  bioFactor = tgt.bio;
+  waterUniforms.uBio.value = tgt.bio;
+  sideWallUniforms.uBio.value = tgt.bio;
+  causticsUniforms.uBio.value = tgt.bio;
+  bioUnderLight.intensity = tgt.bioLight;
+  renderer.toneMappingExposure = tgt.exposure;
+  tableShadowMat.opacity = tgt.shadowOp;
+}
+
+document.getElementById('btn-day').addEventListener('click', () => setMode('day'));
+document.getElementById('btn-sunset').addEventListener('click', () => setMode('sunset'));
+document.getElementById('btn-night').addEventListener('click', () => setMode('night'));
+document.getElementById('btn-feed').addEventListener('click', () => {
+  spawnRippleAndSplash((Math.random() - 0.5) * 3.4, 0.4 + (Math.random() - 0.5) * 2.2, 1.10, true);
+});
+document.getElementById('btn-frog').addEventListener('click', () => triggerFrogJump());
+document.getElementById('btn-sound').addEventListener('click', e => {
+  soundEnabled = !soundEnabled;
+  e.target.textContent = soundEnabled ? '音效: 开' : '音效: 关';
+});
+
+if (['day', 'sunset', 'night'].includes(params.get('mode'))) snapModeImmediate(params.get('mode'));
+
+window.__setCam = name => {
+  if (name === 'sideview') {
+    camera.position.set(2.5, 2.55, 11.4);
+    controls.target.set(-0.18, 0.58, 0.10);
+  } else if (name === 'frog') {
+    camera.position.set(4.35, 3.05, 6.95);
+    controls.target.set(0.22, 1.02, 0.25);
+  } else {
+    camera.position.set(11.8, 12.2, 16.4);
+    controls.target.set(-0.15, -0.35, 0.10);
+  }
+  controls.update();
+};
+if (params.get('cam')) window.__setCam(params.get('cam'));
+if (params.get('feed') === '1') setTimeout(() => spawnRippleAndSplash(0.3, 0.8, 1.15, true), 250);
+
+// =====================================================================
+// 14. 15.0s CINEMA AUTO-SHOWCASE RECORDER (#btn-record)
+// =====================================================================
+let cinemaActive = false;
+let cinemaStart = 0;
+let mediaRecorder = null;
+let recordedChunks = [];
+
+function startCinemaRecording() {
+  if (cinemaActive) return;
+  cinemaActive = true;
+  window.__RECORD_DONE = false;
+  cinemaStart = performance.now();
+
+  snapModeImmediate('day');
+  // Reset frog neatly to Pad 0
+  frogJump.active = false;
+  frogPadIdx = 0;
+  frogGroup.position.set(lilyPads[0].x, WATER_Y + 0.10, lilyPads[0].z);
+  frogGroup.rotation.y = -0.65;
+
+  camera.position.set(11.8, 12.2, 16.4);
+  controls.target.set(-0.15, -0.35, 0.10);
+  controls.update();
+
+  document.getElementById('dock').style.display = 'none';
+  document.getElementById('hint').style.display = 'none';
+
+  const stream = renderer.domElement.captureStream(30);
+  const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+  recordedChunks = [];
+  mediaRecorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_800_000 });
+  mediaRecorder.ondataavailable = ev => { if (ev.data.size > 0) recordedChunks.push(ev.data); };
+  mediaRecorder.onstop = () => {
+    const blob = new Blob(recordedChunks, { type: 'video/webm' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'jelly_koi_pond_raw.webm';
+    a.click();
+    window.__RECORD_DONE = true;
+    document.getElementById('dock').style.display = '';
+    document.getElementById('hint').style.display = '';
+  };
+  mediaRecorder.start();
+
+  // Exact 15.0s Choreography (synced 1:1 with scripts/synth_jelly_koi_pond_audio.py!)
+  // 0.0-3.5s: Matcha Day Hero + Drop Food (1.00s) + Frog Leap Pad0->Pad1 (2.35s)
+  // 3.5-8.2s: Low-Angle Side Glass Aquarium Close-Up (Koi, Frog, Lotus) + Front Feed (5.10s) + Frog Leap Pad1->Pad0 (6.60s)
+  // 8.2-11.5s: Rise into Peach Sunset (8.20s) + Golden Feed Ripple (9.45s)
+  // 11.5-15.0s: Moonlit Firefly Night Twist! (11.50s) + Frog Leap Pad0->Pad2 (12.15s) + Glowing Ripple Finale (13.45s)
+  setTimeout(() => spawnRippleAndSplash(0.25, 0.75, 1.15, true), 1000);
+  setTimeout(() => triggerFrogJump(1), 2350);
+  setTimeout(() => spawnRippleAndSplash(0.35, 1.65, 1.18, true), 5100);
+  setTimeout(() => triggerFrogJump(0), 6600);
+  setTimeout(() => setMode('sunset'), 8200);
+  setTimeout(() => spawnRippleAndSplash(-0.55, 0.95, 1.15, true), 9450);
+  setTimeout(() => setMode('night'), 11500);
+  setTimeout(() => triggerFrogJump(2), 12150);
+  setTimeout(() => spawnRippleAndSplash(0.45, 0.85, 1.25, true), 13450);
+  setTimeout(() => {
+    cinemaActive = false;
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+  }, 15000);
+}
+document.getElementById('btn-record').addEventListener('click', startCinemaRecording);
+
+// =====================================================================
+// 15. MAIN ANIMATION LOOP
+// =====================================================================
+const clock = new THREE.Clock();
+let spoutDropTimer = 0;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.getElapsedTime();
+
+  // 1) Smooth mood interpolation
+  const tgt = modeTargets[currentMode];
+  const k = 1 - Math.exp(-dt * 3.4);
+  scene.background.lerp(tgt.bg, k);
+  scene.environmentIntensity += (tgt.envInt - scene.environmentIntensity) * k;
+  hemiLight.color.lerp(tgt.hemiSky, k);
+  hemiLight.groundColor.lerp(tgt.hemiGnd, k);
+  hemiLight.intensity += (tgt.hemiInt - hemiLight.intensity) * k;
+  sunLight.color.lerp(tgt.sunCol, k);
+  sunLight.intensity += (tgt.sunInt - sunLight.intensity) * k;
+  sunLight.position.lerp(tgt.sunPos, k);
+  rimLight.color.lerp(tgt.rimCol, k);
+  rimLight.intensity += (tgt.rimInt - rimLight.intensity) * k;
+  waterUniforms.uDeepColor.value.lerp(tgt.deepCol, k);
+  waterUniforms.uShallowColor.value.lerp(tgt.shallowCol, k);
+  waterUniforms.uSunDir.value.copy(sunLight.position).normalize();
+  waterUniforms.uTime.value = t;
+  sideWallUniforms.uTopColor.value.lerp(tgt.sideTop, k);
+  sideWallUniforms.uBotColor.value.lerp(tgt.sideBot, k);
+  bedMesh.material.color.lerp(tgt.bedTint, k);
+  causticsUniforms.uTime.value = t;
+  causticsUniforms.uColor.value.lerp(tgt.caustCol, k);
+  causticsUniforms.uOpacity.value += (tgt.caustOp - causticsUniforms.uOpacity.value) * k;
+  lanternGlowMat.emissiveIntensity += (tgt.lanEm - lanternGlowMat.emissiveIntensity) * k;
+  lanternLight.intensity += (tgt.lanLight - lanternLight.intensity) * k;
+  lotusPetalMats.forEach(m => m.emissiveIntensity += (tgt.lotusEm - m.emissiveIntensity) * k);
+  lotusFlowers.forEach(lf => { if (lf.glowLight) lf.glowLight.intensity += (tgt.lotusLight - lf.glowLight.intensity) * k; });
+  bioFactor += (tgt.bio - bioFactor) * k;
+  waterUniforms.uBio.value = bioFactor;
+  sideWallUniforms.uBio.value = bioFactor;
+  causticsUniforms.uBio.value = bioFactor;
+  bioUnderLight.intensity += (tgt.bioLight - bioUnderLight.intensity) * k;
+  renderer.toneMappingExposure += (tgt.exposure - renderer.toneMappingExposure) * k;
+  tableShadowMat.opacity += (tgt.shadowOp - tableShadowMat.opacity) * k;
+
+  // 2) Whole-Pond Elastic Jelly Jiggle (volume-preserving squash & stretch!)
+  jellyJiggleAmp *= Math.exp(-dt * 2.8);
+  waterUniforms.uJiggle.value = jellyJiggleAmp;
+  const sqY = 1.0 + Math.sin(t * 14.5) * jellyJiggleAmp * 0.022;
+  const sqXZ = 1.0 / Math.sqrt(sqY);
+  diorama.scale.set(sqXZ, sqY, sqXZ);
+  diorama.position.y = Math.sin(t * 1.15) * 0.04;
+
+  // 3) Gentle Bamboo Breeze + Continuous Bamboo Fountain Water Sparkles & Splash Ring
+  for (const bs of bambooSprigs) {
+    bs.mesh.rotation.x = bs.baseX + Math.sin(t * 1.85 + bs.phase) * 0.065;
+  }
+  const foamPulse = 0.85 + Math.sin(t * 6.5) * 0.22;
+  spoutFoamRing.scale.setScalar(foamPulse);
+  spoutFoamMat.opacity = 0.38 + Math.sin(t * 6.5) * 0.16;
+  spoutDropTimer += dt;
+  if (spoutDropTimer > 0.26) {
+    spoutDropTimer = 0;
+    const isNight = currentMode === 'night';
+    const dm = new THREE.Mesh(
+      dropGeo,
+      new THREE.MeshBasicMaterial({ color: isNight ? '#58FFE8' : '#E8FFFC', transparent: true, opacity: 0.78 })
+    );
+    dm.scale.setScalar(0.55);
+    dm.position.set(-1.24, WATER_Y + 0.02, -1.32);
+    diorama.add(dm);
+    splashDrops.push({
+      mesh: dm, vx: (Math.random() - 0.5) * 0.65, vy: 0.72 + Math.random() * 0.45, vz: (Math.random() - 0.5) * 0.65,
+      life: 0, maxLife: 0.38
+    });
+  }
+
+  // 4) Bob Lily Pads & Lotus Flowers cleanly ABOVE the Jelly Water (never pierced by water waves!)
+  for (const pad of lilyPads) {
+    pad.dipVel += (0 - pad.dip) * 45.0 * dt;
+    pad.dipVel *= Math.exp(-dt * 6.5);
+    pad.dip += pad.dipVel * dt;
+    const bob = Math.sin(t * 1.85 + pad.phase) * 0.015 + Math.sin(t * 13.5) * jellyJiggleAmp * 0.032;
+    pad.group.position.y = WATER_Y + 0.068 + bob + Math.max(-0.04, pad.dip * 0.45);
+    pad.group.rotation.z = Math.sin(t * 1.3 + pad.phase) * 0.030;
+    pad.group.rotation.x = Math.cos(t * 1.1 + pad.phase) * 0.026;
+  }
+  for (const lf of lotusFlowers) {
+    lf.group.position.y = lf.baseY + Math.sin(t * 1.7 + lf.phase) * 0.015 + Math.sin(t * 13.5) * jellyJiggleAmp * 0.028;
+    lf.group.rotation.z = Math.sin(t * 1.15 + lf.phase) * 0.03;
+  }
+
+  // 5) Animate Sculpted Sinuous Japanese Koi Fish + Interactive Pellet-Feeding AI!
+  for (let pi = foodPellets.length - 1; pi >= 0; pi--) {
+    const fp = foodPellets[pi];
+    fp.age += dt;
+    fp.mesh.position.y = WATER_Y + 0.025 + Math.sin(t * 4.2 + pi) * 0.015;
+    if (fp.age > 12.0) {
+      diorama.remove(fp.mesh);
+      foodPellets.splice(pi, 1);
+    }
+  }
+
+  for (const koi of koiList) {
+    // Check if there is an available food pellet to swim excitedly toward!
+    let targetPellet = null;
+    let bestD = 3.2;
+    for (const fp of foodPellets) {
+      const d = Math.hypot(fp.x - koi.x, fp.z - koi.z);
+      if (d < bestD) { bestD = d; targetPellet = fp; }
+    }
+
+    let desiredTurn = koi.turnBias * 0.45;
+    let targetY = koi.baseY + Math.sin(t * 1.6 + koi.swimPhase) * 0.05;
+    if (targetPellet) {
+      const toAng = Math.atan2(targetPellet.x - koi.x, targetPellet.z - koi.z);
+      let diff = toAng - koi.heading;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      desiredTurn = THREE.MathUtils.clamp(diff * 2.8, -2.4, 2.4);
+      koi.excite = Math.min(1.0, koi.excite + dt * 2.6);
+      targetY = WATER_Y - 0.24; // Rise excitedly toward floating food!
+      if (bestD < 0.34) {
+        // Gulp the pellet with a cute ripple & sound!
+        const pIdx = foodPellets.indexOf(targetPellet);
+        if (pIdx >= 0) {
+          diorama.remove(targetPellet.mesh);
+          foodPellets.splice(pIdx, 1);
+          rippleData[rippleCursor % MAX_RIPPLES].set(koi.x, koi.z, t, 0.72);
+          rippleCursor++;
+          playKoiNibble();
+        }
+      }
+    } else {
+      koi.excite = Math.max(0, koi.excite - dt * 0.8);
+    }
+
+    // Softly steer away from oval pond wall AND away from back-left Zen rock cluster!
+    const normWall = Math.hypot(koi.x / (RX - 1.05), koi.z / (RZ - 0.98));
+    if (normWall > 0.86) {
+      const inAng = Math.atan2(-koi.x, -koi.z);
+      let diff = inAng - koi.heading;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      desiredTurn = THREE.MathUtils.clamp(diff * 3.4, -2.8, 2.8);
+    }
+    const rockDist = Math.hypot(koi.x + 2.95, koi.z + 1.85);
+    if (rockDist < 1.85) {
+      const awayAng = Math.atan2(koi.x + 2.95, koi.z + 1.85);
+      let diff = awayAng - koi.heading;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      desiredTurn = THREE.MathUtils.clamp(diff * 3.6, -3.0, 3.0);
+    }
+
+    koi.heading += desiredTurn * dt;
+    const curSpd = koi.baseSpeed * (1.0 + koi.excite * 0.78);
+    koi.x += Math.sin(koi.heading) * curSpd * dt;
+    koi.z += Math.cos(koi.heading) * curSpd * dt;
+    // Hard oval safety clamp (never poke out of jelly wall!)
+    const hardN = Math.hypot(koi.x / (RX - 0.62), koi.z / (RZ - 0.58));
+    if (hardN > 1.0) { koi.x /= hardN; koi.z /= hardN; }
+
+    koi.y += (targetY - koi.y) * Math.min(1, dt * 3.2);
+    koi.group.position.set(koi.x, koi.y, koi.z);
+    koi.group.rotation.y = koi.heading;
+    koi.group.rotation.x = THREE.MathUtils.clamp((koi.y - targetY) * 0.55, -0.25, 0.25);
+
+    // Living Full-Body Sinuous S-Curve Spine Deformation + Flowing Veil Tail!
+    koi.swimPhase += dt * (7.6 + koi.excite * 5.2);
+    const waveAmp = 0.088 + koi.excite * 0.045;
+    const bPos = koi.bodyGeo.attributes.position;
+    for (let i = 0; i < koi.bodyRest.length; i++) {
+      const [bx, by, bz, tr] = koi.bodyRest[i];
+      const sway = Math.sin(koi.swimPhase - tr * 4.5) * Math.pow(tr, 1.48) * waveAmp;
+      bPos.setX(i, bx + sway);
+    }
+    bPos.needsUpdate = true;
+
+    const tailBaseX = Math.sin(koi.swimPhase - 4.5) * waveAmp;
+    const tPos = koi.tailGeo.attributes.position;
+    for (let i = 0; i < koi.tailRest.length; i++) {
+      const [tx, ty, tz, tt] = koi.tailRest[i];
+      const tSway = tailBaseX + Math.sin(koi.swimPhase - 4.5 - tt * 2.4) * (0.04 + tt * 0.13) * (1 + koi.excite * 0.4);
+      tPos.setX(i, tSway);
+    }
+    tPos.needsUpdate = true;
+
+    koi.dorsal.rotation.y = Math.sin(koi.swimPhase - 1.8) * 0.14;
+    const finFan = Math.sin(koi.swimPhase * 0.72) * 0.26;
+    koi.pecL.rotation.y = -0.25 + finFan;
+    koi.pecR.rotation.y =  0.25 - finFan;
+    koi.bodyMat.emissiveIntensity = 0.22 + bioFactor * 0.28;
+  }
+
+  // 6) Animate Sculpted Frog (Breathing, Blinking, Vocal Sac Ribbit & Parabolic Leap!)
+  frogBlinkTimer -= dt;
+  const blinkAmt = frogBlinkTimer < 0.14 && frogBlinkTimer > 0 ? Math.sin((frogBlinkTimer / 0.14) * Math.PI) : 0;
+  if (frogBlinkTimer < -0.05) frogBlinkTimer = 2.6 + Math.random() * 2.8;
+  frogEyelids.forEach(lid => { lid.rotation.x = -1.25 + blinkAmt * 1.15; });
+
+  frogCroakAnim = Math.max(0, frogCroakAnim - dt * 1.8);
+  const breath = Math.sin(t * 3.4) * 0.04 + Math.sin(frogCroakAnim * Math.PI * 2.0) * frogCroakAnim * 0.42;
+  vocalSac.scale.set(1.1 + breath * 0.9, 0.85 + breath * 1.1, 0.85 + breath * 1.3);
+
+  if (frogJump.active) {
+    frogJump.t += dt;
+    const u = Math.min(1.0, frogJump.t / frogJump.dur);
+    const arcY = Math.sin(u * Math.PI) * 1.55;
+    frogGroup.position.lerpVectors(frogJump.from, frogJump.to, u);
+    frogGroup.position.y += arcY;
+    // Stretch legs gracefully during mid-air leap!
+    const stretch = Math.sin(u * Math.PI);
+    frogGroup.scale.set(0.84 * (1 - stretch * 0.12), 0.84 * (1 + stretch * 0.14), 0.84 * (1 + stretch * 0.16));
+    frogGroup.rotation.x = -Math.cos(u * Math.PI) * 0.42;
+    frogHindLegs.forEach(hl => { hl.group.rotation.x = -stretch * 0.95; });
+
+    if (u >= 1.0) {
+      frogJump.active = false;
+      frogPadIdx = frogJump.targetIdx;
+      frogGroup.scale.setScalar(0.84);
+      frogGroup.rotation.x = 0;
+      frogHindLegs.forEach(hl => { hl.group.rotation.x = 0; });
+      const landPad = lilyPads[frogPadIdx];
+      landPad.dipVel -= 2.4;
+      spawnRippleAndSplash(landPad.x, landPad.z, 0.95, false);
+    }
+  } else {
+    const pad = lilyPads[frogPadIdx];
+    frogGroup.position.set(pad.x, pad.group.position.y + 0.032, pad.z);
+    frogGroup.scale.set(0.84 * (1 + breath * 0.05), 0.84 * (1 - breath * 0.04), 0.84 * (1 + breath * 0.05));
+    frogGroup.rotation.z = pad.group.rotation.z;
+    frogGroup.rotation.x = pad.group.rotation.x;
+  }
+
+  // 7) Animate Pulsing Golden-Lime Fireflies with Soft Additive Halos in Night Mode!
+  for (const ff of fireflies) {
+    ff.mesh.position.set(
+      ff.bx + Math.sin(t * ff.spd + ff.phase) * 0.45,
+      ff.by + Math.sin(t * ff.spd * 1.3 + ff.phase * 0.7) * 0.25,
+      ff.bz + Math.cos(t * ff.spd * 0.9 + ff.phase) * 0.42
+    );
+    const pulse = 0.40 + 0.60 * Math.sin(t * 3.4 + ff.phase * 2.1);
+    ff.mat.opacity = bioFactor * pulse * 0.96;
+    ff.haloMat.opacity = bioFactor * pulse * 0.34;
+    ff.mesh.scale.setScalar(0.68 + pulse * 0.58);
+  }
+
+  // 8) Update Splash Water Droplets
+  for (let i = splashDrops.length - 1; i >= 0; i--) {
+    const sp = splashDrops[i];
+    sp.life += dt;
+    if (sp.life >= sp.maxLife) {
+      diorama.remove(sp.mesh);
+      sp.mesh.material.dispose();
+      splashDrops.splice(i, 1);
+      continue;
+    }
+    sp.vy -= 6.8 * dt;
+    sp.mesh.position.x += sp.vx * dt;
+    sp.mesh.position.y += sp.vy * dt;
+    sp.mesh.position.z += sp.vz * dt;
+    sp.mesh.material.opacity = (1 - sp.life / sp.maxLife) * 0.92;
+  }
+
+  // 9) Smooth 15.0s Cinema Camera Choreography
+  if (cinemaActive) {
+    const ct = Math.min(15.0, (performance.now() - cinemaStart) / 1000);
+    const ss = (e0, e1, x) => {
+      const u = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+      return u * u * (3 - 2 * u);
+    };
+    const sideIn  = ss(3.3, 4.8, ct);
+    const sideOut = ss(7.4, 9.0, ct);
+    const sideB   = sideIn * (1.0 - sideOut);
+
+    const baseAng = 0.62 + Math.sin(ct * 0.42) * 0.26;
+    const sideAng = 0.18 + ss(3.9, 7.9, ct) * 0.95;
+    const ang = baseAng * (1 - sideB) + sideAng * sideB;
+
+    const rad = 20.2 * (1 - sideB) + 11.4 * sideB - ss(11.5, 15.0, ct) * 1.4;
+    const h   = 12.2 * (1 - sideB) +  2.65 * sideB + ss(8.2, 11.5, ct) * 0.5;
+    const lookX = -0.15 * (1 - sideB) + -0.10 * sideB;
+    const lookY = -0.35 * (1 - sideB) +  0.48 * sideB;
+    const lookZ =  0.10 * (1 - sideB) +  0.45 * sideB;
+
+    camera.position.set(Math.sin(ang) * rad, h, Math.cos(ang) * rad);
+    camera.lookAt(lookX, lookY, lookZ);
+  } else {
+    controls.update();
+  }
+
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+setTimeout(() => { if (!cinemaActive) spawnRippleAndSplash(0.35, 0.85, 0.78, false); }, 650);
+animate();
+</script>
+</body>
+</html>
