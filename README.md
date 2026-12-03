@@ -26,6 +26,7 @@
 | **3. 3D 环礁果冻 (`atoll_jelly.html`)** | [🏝️ 点击在线戳果冻海](https://littledragonman.github.io/single-file-3d-lab/atoll_jelly.html) | 等距微缩分层剖面、可交互戳波纹的透明 GLSL 果冻海、动态海底焦散、茅草水上屋与羽状椰林、盘旋水上飞机、水下小丑鱼群与扇翅魔鬼鱼、白昼/落日/蓝眼泪荧光夜 |
 | **4. 3D 瓶中沧海 (`bottle_sea.html`)** | [🍾 点击在线摇漂流瓶](https://littledragonman.github.io/single-file-3d-lab/bottle_sea.html) | 手吹光学玻璃漂流瓶与胡桃木底座、GLSL 澄澈果冻海浪与水底焦散、参数化放样双桅白帆船、红白灯塔双体积光束、雕塑小蓝鲸/魔鬼鱼/热带鱼群、可交互摇晃起浪与拔开木塞放星尘 |
 | **5. 3D 果冻锦鲤池 (`jelly_koi_pond.html`)** | [🐸 点击在线喂鱼跃蛙](https://littledragonman.github.io/single-file-3d-lab/jelly_koi_pond.html) | 零方块全曲面雕塑东方微缩荷塘、超清透椭圆 GLSL 果冻水体与焦散、7 条实时 S 弯变形红金锦鲤与活体抢食 AI、眨眼咕呱跨荷叶跳跃的雕塑树蛙、22 瓣重瓣粉莲与竹筒惊鹿流水、翡翠夏池/蜜桃落日/萤火夜池三态切换 |
+| **6. 3D 山水碗中村 (`bowl_village_fuji.html`)** | [🏯 点击在线赏碗中村](https://littledragonman.github.io/single-file-3d-lab/bowl_village_fuji.html) | 手绘青海波青花白瓷碗与胡桃木筷架托盘、连续脊状分形东方远山与贴山飞瀑、GLSL 弯曲波光溪流、朱红太鼓桥与鸟居、精细五瓣樱花与 6 层松针树冠、点击民居点灯升炊烟与晴日樱春/晚霞炊烟/飞雪夜村三态切换 |
 
 ---
 
@@ -102,6 +103,22 @@
 
 <p align="center">
   <img src="./assets/pond_3modes.jpg" alt="3D 果冻锦鲤池三套实时光影对比" width="760" />
+</p>
+
+---
+
+## 🏯 Demo 6：3D 山水碗中村（Ceramic Bowl Valley 3D Diorama）
+
+<p align="center">
+  <img src="./assets/bowl_bridge.png" alt="3D 山水碗中村太鼓桥贴山飞瀑与五瓣樱花微距" width="720" />
+</p>
+
+- **Hand-Painted Seigaiha Porcelain Bowl & Walnut Tray**：`LatheGeometry` 车制青花高足白瓷碗，程序化绘制青海波纹与钴蓝口沿，下垫黑胡桃木托盘与镶金箍漆木筷架。
+- **Continuous Ridged Shanshui Mountains & Botanical Trees**：碗后弧 `84×144` 连续脊状分形远山搭配贴山倾泻的动态飞瀑流带；樱花树采用弯曲多分支枝干 + 30 组高精透明五瓣樱花簇贴图，松树采用 6 层 34 组细密放射状松针枝叶（冬夜自动覆霜）。
+- **Interactive Hearth Smoke, Glass Wind Chime & Winter Snow Night**：点击古民居即可点亮暖黄障子窗并从烟囱升起卷曲炊烟，点击鸟居或摇风铃触发日式玻璃风铃与樱吹雪/飞雪；一键平滑切换 **晴日樱春 → 晚霞炊烟 → 飞雪夜村（全山雪毯、屋顶积雪、140 片飞雪与暖黄村灯）**，内置 15 秒电影级运镜录屏。
+
+<p align="center">
+  <img src="./assets/bowl_3modes.jpg" alt="3D 山水碗中村三套实时光影对比" width="760" />
 </p>
 
 ---
