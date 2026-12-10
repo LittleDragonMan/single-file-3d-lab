@@ -27,6 +27,7 @@
 | **4. 3D 瓶中沧海 (`bottle_sea.html`)** | [🍾 点击在线摇漂流瓶](https://littledragonman.github.io/single-file-3d-lab/bottle_sea.html) | 手吹光学玻璃漂流瓶与胡桃木底座、GLSL 澄澈果冻海浪与水底焦散、参数化放样双桅白帆船、红白灯塔双体积光束、雕塑小蓝鲸/魔鬼鱼/热带鱼群、可交互摇晃起浪与拔开木塞放星尘 |
 | **5. 3D 果冻锦鲤池 (`jelly_koi_pond.html`)** | [🐸 点击在线喂鱼跃蛙](https://littledragonman.github.io/single-file-3d-lab/jelly_koi_pond.html) | 零方块全曲面雕塑东方微缩荷塘、超清透椭圆 GLSL 果冻水体与焦散、7 条实时 S 弯变形红金锦鲤与活体抢食 AI、眨眼咕呱跨荷叶跳跃的雕塑树蛙、22 瓣重瓣粉莲与竹筒惊鹿流水、翡翠夏池/蜜桃落日/萤火夜池三态切换 |
 | **6. 3D 山水碗中村 (`bowl_village_fuji.html`)** | [🏯 点击在线赏碗中村](https://littledragonman.github.io/single-file-3d-lab/bowl_village_fuji.html) | 手绘青海波青花白瓷碗与胡桃木筷架托盘、连续脊状分形东方远山与贴山飞瀑、GLSL 弯曲波光溪流、朱红太鼓桥与鸟居、精细五瓣樱花与 6 层松针树冠、点击民居点灯升炊烟与晴日樱春/晚霞炊烟/飞雪夜村三态切换 |
+| **7. ROG RTX 5090 夜神 3D 拆解 (`rtx5090_teardown.html`)** | [🔧 点击在线拆 5090 夜神](https://littledragonman.github.io/single-file-3d-lab/rtx5090_teardown.html) | 6 层精密 CAD 爆炸拆解、CNC 钛灰装甲与四联轴流风扇（含背部第 4 排风扇）、Aura Sync 动态 GLSL 灯带、88 片铝鳍片与 8 根纯铜热管、纯铜均热板、黑金 PCB（GB202 硅晶圆 + 16 颗 32GB GDDR7 + 24+7 相供电）、3D 散热风道、12V-2x6 电流脉冲与暗黑棚拍/工程白棚/575W 满载烤机三模式切换 |
 
 ---
 
@@ -119,6 +120,22 @@
 
 <p align="center">
   <img src="./assets/bowl_3modes.jpg" alt="3D 山水碗中村三套实时光影对比" width="760" />
+</p>
+
+---
+
+## 🔧 Demo 7：ROG RTX 5090 夜神 3D 拆解（RTX 5090 Astral 3D Hardware Teardown）
+
+<p align="center">
+  <img src="./assets/rtx5090_exploded.png" alt="ROG RTX 5090 夜神显卡 6 层 CAD 爆炸拆解视图" width="720" />
+</p>
+
+- **6-Layer Precision Industrial CAD Teardown**：沿 Z 轴平滑展开 6 层核心工业结构——CNC 钛灰三联轴流风扇装甲（含中央反向旋转风扇与 8 颗内六角螺丝）→ 压铸中框与 GLSL 通长 Aura Sync ARGB 灯带 → 88 片 `InstancedMesh` 铝鳍片与 8 根烧结纯铜热管 → 纯铜均热板与导热垫 → 黑金 PCB（镜面幻彩 GB202 硅晶圆、16 颗激光丝印 32GB GDDR7、24+7 相供电、12V-2x6 600W 接口与 PCIe 5.0 金手指）→ 拉丝金属背板与标志性第 4 颗后置排风扇。
+- **Interactive BOM Focus, 3D Airflow & PCB Power Flow**：点击左侧 BOM 清单自动平滑聚焦对应层（点选 PCB 自动钻入均热板与 PCB 缝隙零遮挡微距赏芯片）；支持独立开关 156 条 3D 散热风道流线与 12V-2x6 电流脉冲动画。
+- **3 Studio Modes & 575W Stress Test**：一键丝滑切换 **暗黑棚拍（142W / 44°C） → 工程白棚（118W / 39°C，风道自动切高对比钴蓝/热橙色板） → 满载烤机（575W / 82°C / 3200 RPM，铜热管与均热板炽红发光）**，内置 15 秒电影级运镜录屏。
+
+<p align="center">
+  <img src="./assets/rtx5090_3modes.jpg" alt="ROG RTX 5090 夜神三模式实拍对比" width="760" />
 </p>
 
 ---

@@ -1,0 +1,1691 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>ROG RTX 5090 夜神 · 3D 硬件拆解实验室</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #0A0E16;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: #E8F0FA;
+    transition: background 0.55s ease, color 0.55s ease;
+  }
+  #canvas-wrap { position: fixed; inset: 0; width: 100%; height: 100%; cursor: grab; }
+  #canvas-wrap:active { cursor: grabbing; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* Left Hardware Anatomy Header + Compact BOM Drawer */
+  #left-panel {
+    position: fixed; left: 22px; top: 20px; z-index: 12;
+    width: 244px; display: flex; flex-direction: column; gap: 10px;
+    pointer-events: none;
+  }
+  .brand-tag {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 10px; font-weight: 800; letter-spacing: 2.0px;
+    color: #38D8FF; text-transform: uppercase;
+  }
+  .brand-dot { width: 7px; height: 7px; border-radius: 50%; background: #FF3B5C; box-shadow: 0 0 10px #FF3B5C; }
+  .ed-title {
+    margin-top: 3px; font-size: 29px; font-weight: 900; line-height: 1.12; letter-spacing: 0.4px;
+    color: #F4F8FF; transition: color 0.4s ease;
+  }
+  .ed-sub {
+    margin-top: 4px; font-size: 11px; line-height: 1.48; color: #8A9BB5;
+    transition: color 0.4s ease;
+  }
+
+  /* Compact BOM Parts Card */
+  #bom-card {
+    pointer-events: auto;
+    background: rgba(14, 20, 32, 0.78);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(92, 168, 255, 0.20);
+    border-radius: 13px; padding: 8px 8px 6px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    transition: background 0.4s ease, border-color 0.4s ease;
+  }
+  .bom-head {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0 4px 5px; margin-bottom: 4px;
+    border-bottom: 1px solid rgba(148, 178, 220, 0.14);
+    font-size: 10px; font-weight: 700; letter-spacing: 1.2px; color: #7DA2D0;
+  }
+  .bom-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4.5px 6px; border-radius: 7px; cursor: pointer;
+    transition: background 0.16s ease, transform 0.16s ease;
+    margin-bottom: 1.5px;
+  }
+  .bom-item:hover { background: rgba(56, 216, 255, 0.12); transform: translateX(2px); }
+  .bom-item.selected { background: rgba(56, 216, 255, 0.20); border: 1px solid rgba(56, 216, 255, 0.42); }
+  .bom-left { display: flex; align-items: center; gap: 6px; }
+  .bom-idx {
+    font-size: 9.5px; font-weight: 800; color: #38D8FF;
+    background: rgba(56, 216, 255, 0.14); padding: 1px 4.5px; border-radius: 4px;
+    font-family: Consolas, monospace;
+  }
+  .bom-name { font-size: 11.5px; font-weight: 600; color: #E4EEFA; white-space: nowrap; }
+  .bom-spec { font-size: 9.5px; color: #7C92B0; font-family: Consolas, monospace; white-space: nowrap; }
+
+  /* Top-Right Live Telemetry + Hint */
+  #right-hud {
+    position: fixed; right: 26px; top: 24px; z-index: 12; pointer-events: none;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+  }
+  #hint {
+    font-size: 11.5px; color: #95AAC6;
+    background: rgba(14, 20, 32, 0.76); padding: 6px 13px; border-radius: 999px;
+    border: 1px solid rgba(92, 168, 255, 0.18);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    transition: all 0.4s ease;
+  }
+  #telemetry {
+    display: flex; gap: 10px;
+    background: rgba(14, 20, 32, 0.76); padding: 7px 14px; border-radius: 12px;
+    border: 1px solid rgba(92, 168, 255, 0.18);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    font-family: Consolas, Monaco, monospace;
+    transition: all 0.4s ease;
+  }
+  .tele-col { display: flex; flex-direction: column; align-items: flex-end; min-width: 54px; }
+  .tele-lbl { font-size: 9.5px; color: #6F86A8; letter-spacing: 0.8px; }
+  .tele-val { font-size: 13.5px; font-weight: 800; color: #38D8FF; }
+
+  /* Bottom Floating Engineering Control Dock */
+  #dock {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    z-index: 20; display: flex; align-items: center; gap: 6px;
+    padding: 8px 12px; border-radius: 999px;
+    background: rgba(14, 20, 32, 0.86);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border: 1.5px solid rgba(92, 168, 255, 0.24);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.42);
+    transition: all 0.4s ease;
+  }
+  .btn {
+    appearance: none; border: 1.5px solid rgba(148, 178, 220, 0.22);
+    background: rgba(24, 34, 52, 0.92); color: #DCE8F8;
+    font-family: inherit; font-size: 12px; font-weight: 600;
+    padding: 6.5px 11.5px; border-radius: 999px; cursor: pointer;
+    transition: all 0.16s ease; white-space: nowrap;
+  }
+  .btn:hover { background: rgba(56, 216, 255, 0.18); border-color: #38D8FF; color: #FFFFFF; transform: translateY(-1px); }
+  .btn.active { background: #38D8FF; color: #07111E; border-color: #38D8FF; font-weight: 700; }
+  .btn-hot.active { background: #FF3D5E; color: #FFFFFF; border-color: #FF3D5E; }
+  .btn-gold.active { background: #FFB436; color: #160D04; border-color: #FFB436; }
+  .sep { width: 1px; height: 18px; background: rgba(148, 178, 220, 0.20); margin: 0 2px; }
+
+  .slider-wrap {
+    display: flex; align-items: center; gap: 6px;
+    padding: 0 6px; font-size: 11.5px; font-weight: 600; color: #A6BCD8; white-space: nowrap;
+  }
+  #explode-slider {
+    width: 78px; accent-color: #38D8FF; cursor: pointer;
+  }
+
+  /* Blueprint White Studio Theme */
+  body.mode-blueprint { background: #EEF2F7; color: #142032; }
+  body.mode-blueprint .ed-title { color: #0F1D32; }
+  body.mode-blueprint .ed-sub { color: #53657E; }
+  body.mode-blueprint .brand-tag { color: #1762B8; }
+  body.mode-blueprint #bom-card { background: rgba(255, 255, 255, 0.86); border-color: rgba(20, 48, 92, 0.14); box-shadow: 0 10px 28px rgba(18, 36, 68, 0.09); }
+  body.mode-blueprint .bom-head { color: #4A6384; border-color: rgba(20, 48, 92, 0.10); }
+  body.mode-blueprint .bom-name { color: #14243B; }
+  body.mode-blueprint .bom-idx { color: #1762B8; background: rgba(23, 98, 184, 0.10); }
+  body.mode-blueprint #hint,
+  body.mode-blueprint #telemetry { background: rgba(255, 255, 255, 0.84); border-color: rgba(20, 48, 92, 0.14); color: #4B5E78; }
+  body.mode-blueprint .tele-val { color: #1762B8; }
+  body.mode-blueprint #dock { background: rgba(255, 255, 255, 0.90); border-color: rgba(20, 48, 92, 0.16); box-shadow: 0 10px 28px rgba(18, 36, 68, 0.12); }
+  body.mode-blueprint .btn { background: #F4F7FB; color: #16263E; border-color: rgba(20, 48, 92, 0.16); }
+  body.mode-blueprint .btn.active { background: #142A4A; color: #FFFFFF; border-color: #142A4A; }
+  body.mode-blueprint .slider-wrap { color: #334864; }
+
+  /* Overclock Stress-Test Theme */
+  body.mode-overclock { background: #13080D; color: #FFEBF0; }
+  body.mode-overclock .brand-tag { color: #FF5E78; }
+  body.mode-overclock .tele-val { color: #FF5E3A; }
+  body.mode-overclock #bom-card,
+  body.mode-overclock #hint,
+  body.mode-overclock #telemetry,
+  body.mode-overclock #dock { background: rgba(28, 11, 18, 0.86); border-color: rgba(255, 72, 102, 0.34); }
+  body.mode-overclock .btn.active { background: #FF3D5E; color: #FFFFFF; border-color: #FF3D5E; }
+
+  body.clean-mode #dock,
+  body.clean-mode #right-hud,
+  body.clean-mode #bom-card { display: none !important; }
+  body.clean-mode.hide-title #left-panel { display: none !important; }
+
+  @media (max-width: 900px) {
+    #bom-card, #right-hud { display: none; }
+    #dock { max-width: 96vw; overflow-x: auto; padding: 6px 8px; }
+  }
+</style>
+</head>
+<body>
+<div id="canvas-wrap"></div>
+
+<div id="left-panel">
+  <div>
+    <div class="brand-tag"><span class="brand-dot"></span>ROG ASTRAL · 3D ANATOMY</div>
+    <div class="ed-title">RTX 5090 夜神</div>
+    <div class="ed-sub">6 层精密工业拆解 · 四联轴流风扇 · 8 热管均热板 · GB202 核心与 32GB GDDR7 全可视化</div>
+  </div>
+  <div id="bom-card">
+    <div class="bom-head"><span>BOM 拆解清单</span><span>6 LAYERS</span></div>
+    <div class="bom-item" data-layer="0"><div class="bom-left"><span class="bom-idx">01</span><span class="bom-name">正面装甲 &amp; 三联风扇</span></div><span class="bom-spec">3×Axial</span></div>
+    <div class="bom-item" data-layer="1"><div class="bom-left"><span class="bom-idx">02</span><span class="bom-name">压铸中框 &amp; RGB 灯带</span></div><span class="bom-spec">Aura Sync</span></div>
+    <div class="bom-item" data-layer="2"><div class="bom-left"><span class="bom-idx">03</span><span class="bom-name">88 鳍片 &amp; 8 根铜热管</span></div><span class="bom-spec">8×Cu Pipe</span></div>
+    <div class="bom-item" data-layer="3"><div class="bom-left"><span class="bom-idx">04</span><span class="bom-name">纯铜均热板 &amp; 导热垫</span></div><span class="bom-spec">Vapor Ch.</span></div>
+    <div class="bom-item" data-layer="4"><div class="bom-left"><span class="bom-idx">05</span><span class="bom-name">黑金 PCB &amp; GB202 核心</span></div><span class="bom-spec">32G GDDR7</span></div>
+    <div class="bom-item" data-layer="5"><div class="bom-left"><span class="bom-idx">06</span><span class="bom-name">金属背板 &amp; 第4排风扇</span></div><span class="bom-spec">Quad-Fan</span></div>
+  </div>
+</div>
+
+<div id="right-hud">
+  <div id="hint">拖动滑块拆解 · 点击 BOM 定位零件 · 拖拽旋转 · 滚轮缩放</div>
+  <div id="telemetry">
+    <div class="tele-col"><span class="tele-lbl">POWER</span><span class="tele-val" id="val-watt">142W</span></div>
+    <div class="tele-col"><span class="tele-lbl">TEMP</span><span class="tele-val" id="val-temp">44°C</span></div>
+    <div class="tele-col"><span class="tele-lbl">FAN RPM</span><span class="tele-val" id="val-rpm">1350</span></div>
+  </div>
+</div>
+
+<div id="dock">
+  <button class="btn active" id="btn-studio">暗黑棚拍</button>
+  <button class="btn" id="btn-blueprint">工程白棚</button>
+  <button class="btn btn-hot" id="btn-overclock">满载烤机</button>
+  <div class="sep"></div>
+  <button class="btn" id="btn-explode">一键拆解</button>
+  <div class="slider-wrap">
+    <span>分解</span>
+    <input type="range" id="explode-slider" min="0" max="100" value="0" />
+  </div>
+  <button class="btn" id="btn-airflow">散热风道</button>
+  <button class="btn btn-gold" id="btn-power">电流流向</button>
+  <button class="btn" id="btn-sound">音效: 开</button>
+  <button class="btn" id="btn-record">录制演示</button>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// =====================================================================
+// 1. URL PARAMS (?clean=1, ?notitle=1, ?mode=studio|blueprint|overclock, ?explode=0..1, ?airflow=1, ?power=1, ?cam=hero|pcb|front|rear)
+// =====================================================================
+const params = new URLSearchParams(window.location.search);
+if (params.get('clean') === '1') document.body.classList.add('clean-mode');
+if (params.get('notitle') === '1') document.body.classList.add('hide-title');
+
+// =====================================================================
+// 2. PROCEDURAL WEB AUDIO ENGINE (Precision CNC Click, Explode Servo Slide, Fan Whoosh)
+// =====================================================================
+let audioCtx = null;
+let soundEnabled = true;
+function ensureAudio() {
+  if (!soundEnabled) return null;
+  if (!audioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) audioCtx = new Ctx();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+function playMechClick(pitch = 680) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(pitch, now);
+  osc.frequency.exponentialRampToValueAtTime(pitch * 0.38, now + 0.065);
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.exponentialRampToValueAtTime(0.12, now + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+  osc.connect(g); g.connect(ctx.destination);
+  osc.start(now); osc.stop(now + 0.09);
+}
+
+function playExplodeServo(opening = true) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = 'sawtooth';
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass'; f.frequency.value = 950; f.Q.value = 2.4;
+  osc.frequency.setValueAtTime(opening ? 180 : 340, now);
+  osc.frequency.exponentialRampToValueAtTime(opening ? 380 : 140, now + 0.34);
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.exponentialRampToValueAtTime(0.08, now + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+  osc.connect(f); f.connect(g); g.connect(ctx.destination);
+  osc.start(now); osc.stop(now + 0.40);
+  setTimeout(() => playMechClick(opening ? 960 : 520), 260);
+}
+
+// =====================================================================
+// 3. PROCEDURAL HARDWARE PBR CANVAS TEXTURES (ZERO EXTERNAL IMAGES!)
+// =====================================================================
+// 3.1 Flagship Matte-Black Blackwell PCB Texture (Copper Micro-Traces, Gold Vias & Silkscreen)
+function makePCBTexture() {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 512;
+  const g = c.getContext('2d');
+  // Deep matte obsidian soldermask
+  g.fillStyle = '#12171D';
+  g.fillRect(0, 0, 1024, 512);
+
+  // Subtle fiberglass weave grid
+  g.strokeStyle = 'rgba(38, 52, 66, 0.25)';
+  g.lineWidth = 1;
+  for (let x = 0; x < 1024; x += 12) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 512); g.stroke(); }
+  for (let y = 0; y < 512; y += 12) { g.beginPath(); g.moveTo(0, y); g.lineTo(1024, y); g.stroke(); }
+
+  // High-speed differential copper trace buses radiating from central GB202 socket!
+  g.strokeStyle = '#25394A';
+  g.lineWidth = 2.4;
+  for (let i = 0; i < 48; i++) {
+    const y0 = 60 + (i / 48) * 392;
+    g.beginPath();
+    g.moveTo(110, y0);
+    g.lineTo(290, y0);
+    g.lineTo(340, y0 + ((i % 2 === 0) ? 18 : -18));
+    g.lineTo(680, y0 + ((i % 2 === 0) ? 18 : -18));
+    g.lineTo(740, y0);
+    g.lineTo(920, y0);
+    g.stroke();
+  }
+  // Golden via clusters & trace accents
+  g.fillStyle = '#D4A84B';
+  for (let i = 0; i < 240; i++) {
+    const vx = 48 + ((i * 89) % 928);
+    const vy = 42 + ((i * 137) % 428);
+    g.beginPath(); g.arc(vx, vy, 2.2, 0, Math.PI * 2); g.fill();
+  }
+
+  // Crisp engineering white silkscreen annotations
+  g.strokeStyle = 'rgba(215, 228, 245, 0.36)';
+  g.lineWidth = 2;
+  g.strokeRect(24, 24, 976, 464);
+  g.strokeRect(365, 118, 250, 276); // Die & GDDR7 zone silkscreen outline
+  g.fillStyle = 'rgba(230, 240, 255, 0.72)';
+  g.font = 'bold 18px Consolas, monospace';
+  g.fillText('ROG ASTRAL RTX 5090 · REV 2.0', 44, 54);
+  g.font = 'bold 14px Consolas, monospace';
+  g.fillStyle = '#D9B158';
+  g.fillText('24+7 PHASE SUPER ALLOY VRM', 44, 474);
+  g.fillText('GB202-300 · 512-BIT GDDR7 32GB', 376, 474);
+  g.fillText('12V-2x6 600W', 760, 54);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 3.2 Brushed Anodized Titanium Backplate Texture (Clean Non-Overlapping ROG Astral Layout!)
+// Coordinate guide (viewed from rear -Z, left -> right):
+//   x = 205 (r=133): 4th Rear Exhaust Fan cutout
+//   x = 375..468:    Signature diagonal cyber-slash grooves & crimson line
+//   x = 570:         X-Bracket GPU retention zone
+//   x = 675..985:    Clean solid brushed-titanium branding & spec zone!
+function makeBackplateTexture() {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 512;
+  const g = c.getContext('2d');
+  // Rich CNC brushed titanium-gunmetal gradient
+  const bg = g.createLinearGradient(0, 0, 1024, 512);
+  bg.addColorStop(0.0, '#3C4658');
+  bg.addColorStop(0.45, '#525E73');
+  bg.addColorStop(0.82, '#353F4F');
+  bg.addColorStop(1.0, '#28303E');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 1024, 512);
+
+  // Fine horizontal CNC brushed aluminum micro-streaks
+  for (let y = 0; y < 512; y += 2) {
+    g.strokeStyle = y % 4 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.08)';
+    g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0, y); g.lineTo(1024, y); g.stroke();
+  }
+
+  // Machined recessed perimeter border frame
+  g.strokeStyle = 'rgba(190, 212, 240, 0.26)';
+  g.lineWidth = 4;
+  g.strokeRect(18, 18, 988, 476);
+
+  // Precision technical circular ring & micro-graduations neatly framing the 4th fan (x=205, y=256, r~133)
+  g.strokeStyle = 'rgba(130, 185, 245, 0.35)';
+  g.lineWidth = 2.5;
+  g.beginPath(); g.arc(205, 256, 152, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = 'rgba(255, 62, 96, 0.55)';
+  g.lineWidth = 3;
+  g.beginPath(); g.arc(205, 256, 160, -0.55, 0.55); g.stroke();
+  g.beginPath(); g.arc(205, 256, 160, Math.PI - 0.55, Math.PI + 0.55); g.stroke();
+
+  g.fillStyle = 'rgba(205, 224, 248, 0.72)';
+  g.font = 'bold 13px Consolas, monospace';
+  g.fillText('QUAD-FAN FLOW-THROUGH', 112, 468);
+
+  // Signature ROG Astral diagonal geometric cyber-slash lines (cleanly between 4th fan & X-bracket!)
+  g.strokeStyle = 'rgba(150, 195, 250, 0.30)';
+  g.lineWidth = 3.5;
+  for (let i = 0; i < 5; i++) {
+    g.beginPath(); g.moveTo(395 + i * 18, 22); g.lineTo(352 + i * 18, 490); g.stroke();
+  }
+  g.strokeStyle = '#FF385C';
+  g.lineWidth = 5;
+  g.beginPath(); g.moveTo(486, 22); g.lineTo(443, 490); g.stroke();
+
+  // Subtle CNC milled octagonal socket surround around X-bracket (x=570, y=256)
+  g.strokeStyle = 'rgba(180, 205, 238, 0.24)';
+  g.lineWidth = 2.5;
+  g.strokeRect(496, 168, 148, 176);
+
+  // Crisp metallic typography positioned cleanly in the wide-open right brushed panel (x=675..985)!
+  g.fillStyle = '#F2F7FF';
+  g.font = '900 44px "Segoe UI", sans-serif';
+  g.fillText('ROG ASTRAL', 674, 132);
+
+  g.fillStyle = '#38D8FF';
+  g.fillRect(676, 148, 92, 4);
+  g.fillStyle = '#FF385C';
+  g.fillRect(774, 148, 36, 4);
+
+  g.fillStyle = '#C6D8EE';
+  g.font = '700 22px Consolas, monospace';
+  g.fillText('GEFORCE RTX 5090', 676, 186);
+  g.fillStyle = '#8FA8C8';
+  g.font = '700 17px Consolas, monospace';
+  g.fillText('32GB GDDR7 · 512-BIT', 676, 214);
+
+  // Lower right technical spec micro-block
+  g.strokeStyle = 'rgba(160, 190, 228, 0.22)';
+  g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(676, 388); g.lineTo(972, 388); g.stroke();
+  g.fillStyle = 'rgba(195, 216, 242, 0.68)';
+  g.font = 'bold 13px Consolas, monospace';
+  g.fillText('VAPOR CHAMBER // 8× HEATPIPES', 676, 414);
+  g.fillText('CNC DIE-CAST TITANIUM ARMOR', 676, 438);
+  g.fillStyle = 'rgba(255, 80, 110, 0.78)';
+  g.fillText('REV 2.0 · 600W 12V-2x6', 676, 466);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 3.3 CNC Brushed Gunmetal Titanium Front Shroud Texture (Rich Industrial Panel Lines + Micro-Engraving!)
+function makeShroudTexture() {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 512;
+  const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 1024, 512);
+  gr.addColorStop(0.0, '#3C4556');
+  gr.addColorStop(0.38, '#536075');
+  gr.addColorStop(0.72, '#3E485B');
+  gr.addColorStop(1.0, '#2F3746');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 1024, 512);
+
+  // Fine horizontal CNC brushed titanium streaks
+  for (let y = 0; y < 512; y += 2) {
+    g.strokeStyle = y % 4 === 0 ? 'rgba(255,255,255,0.055)' : 'rgba(0,0,0,0.075)';
+    g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0, y); g.lineTo(1024, y); g.stroke();
+  }
+
+  // Sculpted diagonal armor panel seam lines between the 3 fan wells
+  g.strokeStyle = 'rgba(16, 20, 28, 0.58)';
+  g.lineWidth = 4;
+  [[328, 16, 368, 496], [656, 16, 696, 496]].forEach(([x1, y1, x2, y2]) => {
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+    g.strokeStyle = 'rgba(210, 228, 250, 0.22)';
+    g.lineWidth = 2;
+    g.beginPath(); g.moveTo(x1 + 4, y1); g.lineTo(x2 + 4, y2); g.stroke();
+    g.strokeStyle = 'rgba(16, 20, 28, 0.58)';
+    g.lineWidth = 4;
+  });
+
+  // Machined metallic perimeter groove & dual cyber-cyan / ROG-crimson edge accents
+  g.strokeStyle = 'rgba(195, 218, 245, 0.34)';
+  g.lineWidth = 5;
+  g.strokeRect(14, 14, 996, 484);
+
+  g.fillStyle = '#38D8FF';
+  g.fillRect(36, 26, 118, 5);
+  g.fillStyle = '#FF385C';
+  g.fillRect(870, 480, 118, 5);
+
+  // Crisp subtle engraved ROG ASTRAL badge along upper-center shroud bevel
+  g.fillStyle = 'rgba(225, 238, 255, 0.78)';
+  g.font = 'bold 16px Consolas, monospace';
+  g.fillText('ROG ASTRAL // GEFORCE RTX 5090', 368, 42);
+  g.fillStyle = 'rgba(175, 198, 226, 0.55)';
+  g.font = 'bold 12px Consolas, monospace';
+  g.fillText('AXIAL-TECH QUAD-FAN ARCHITECTURE', 392, 486);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 3.4 Laser-Etched GDDR7 IC Chip Texture
+function makeGDDR7Texture() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#1E2228';
+  g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = '#343B46';
+  g.lineWidth = 4;
+  g.strokeRect(4, 4, 120, 120);
+  g.fillStyle = '#9BA8BA';
+  g.font = 'bold 18px Consolas, monospace';
+  g.fillText('GDDR7', 34, 56);
+  g.font = '13px Consolas, monospace';
+  g.fillText('2GB · 32G', 28, 82);
+  g.fillStyle = '#D4A84B';
+  g.beginPath(); g.arc(20, 20, 4, 0, Math.PI * 2); g.fill();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// 3.5 Iridescent Blackwell GB202 Silicon Die Texture (Subtle Micro-Circuit Lithography Pattern!)
+function makeSiliconDieTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 256, 256);
+  gr.addColorStop(0.0, '#1D293D');
+  gr.addColorStop(0.35, '#2E4668');
+  gr.addColorStop(0.65, '#1D2E48');
+  gr.addColorStop(1.0, '#3C5478');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 256, 256);
+  // Subtle SM shader-array lithography blocks inside silicon mirror
+  g.strokeStyle = 'rgba(110, 210, 255, 0.24)';
+  g.lineWidth = 1.5;
+  for (let r = 0; r < 6; r++) {
+    for (let col = 0; col < 8; col++) {
+      g.strokeRect(16 + col * 28, 18 + r * 36, 24, 30);
+    }
+  }
+  g.fillStyle = 'rgba(220, 244, 255, 0.72)';
+  g.font = 'bold 20px Consolas, monospace';
+  g.fillText('GB202', 94, 134);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const pcbTex       = makePCBTexture();
+const backplateTex = makeBackplateTexture();
+const shroudTex    = makeShroudTexture();
+const gddr7Tex     = makeGDDR7Texture();
+const dieTex       = makeSiliconDieTexture();
+
+// =====================================================================
+// 4. RENDERER, SCENE, CAMERA & METALLIC STUDIO PMREM ENVIRONMENT
+// =====================================================================
+const container = document.getElementById('canvas-wrap');
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: 'high-performance',
+  preserveDrawingBuffer: true
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#0A0E16');
+
+const camera = new THREE.PerspectiveCamera(32, window.innerWidth / window.innerHeight, 0.1, 180);
+camera.position.set(5.8, 3.1, 12.6);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 3.6;
+controls.maxDistance = 30.0;
+controls.target.set(-0.68, 0.05, 0.0);
+controls.update();
+
+// High-Contrast Metallic Hardware Studio Softbox PMREM (Makes Brushed Titanium, Copper & Silicon Die Gleam!)
+function buildHardwareStudioEnvMap() {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color('#222C3E');
+  const panels = [
+    { pos: [0, 14, 4],   rot: [Math.PI / 2, 0, 0],     size: [28, 9],  color: '#FFFFFF' },
+    { pos: [-14, 5, 8],  rot: [0, Math.PI / 2.6, 0],   size: [18, 10], color: '#AEE4FF' },
+    { pos: [14, 4, -8],  rot: [0, -Math.PI / 2.4, 0],  size: [18, 10], color: '#FFC9A8' },
+    { pos: [0, 3, 16],   rot: [0, Math.PI, 0],         size: [24, 9],  color: '#EEF6FF' },
+    { pos: [0, 3, -16],  rot: [0, 0, 0],               size: [22, 8],  color: '#C6DCF8' },
+    { pos: [0, -10, 0],  rot: [-Math.PI / 2, 0, 0],    size: [30, 30], color: '#273248' },
+  ];
+  for (const p of panels) {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(p.size[0], p.size[1]),
+      new THREE.MeshBasicMaterial({ color: p.color, side: THREE.DoubleSide })
+    );
+    m.position.set(...p.pos);
+    m.rotation.set(...p.rot);
+    envScene.add(m);
+  }
+  const rt = pmrem.fromScene(envScene, 0.04);
+  pmrem.dispose();
+  return rt.texture;
+}
+scene.environment = buildHardwareStudioEnvMap();
+scene.environmentIntensity = 0.85;
+
+// =====================================================================
+// 5. LIGHTING RIG & ARCHITECTURAL STUDIO FLOOR GRID
+// =====================================================================
+const hemiLight = new THREE.HemisphereLight('#DCEBFF', '#182232', 0.68);
+scene.add(hemiLight);
+
+const keyLight = new THREE.DirectionalLight('#FFFFFF', 2.05);
+keyLight.position.set(9.5, 14.0, 11.5);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.camera.near = 2;
+keyLight.shadow.camera.far = 42;
+keyLight.shadow.camera.left = -8;
+keyLight.shadow.camera.right = 8;
+keyLight.shadow.camera.top = 8;
+keyLight.shadow.camera.bottom = -8;
+keyLight.shadow.bias = -0.0005;
+scene.add(keyLight);
+
+const cyanRimLight = new THREE.DirectionalLight('#48D6FF', 1.15);
+cyanRimLight.position.set(-11.0, 6.0, -9.0);
+scene.add(cyanRimLight);
+
+const warmRimLight = new THREE.DirectionalLight('#FF7A58', 0.72);
+warmRimLight.position.set(10.0, -4.0, -8.0);
+scene.add(warmRimLight);
+
+const thermalCoreLight = new THREE.PointLight('#FF4518', 0.0, 7.0, 1.6);
+thermalCoreLight.position.set(-0.4, 0.0, 0.0);
+scene.add(thermalCoreLight);
+
+// Subtle Hardware Showcase Floor Grid & Shadow Catcher
+const floorShadowMat = new THREE.ShadowMaterial({ opacity: 0.35, color: '#04070D' });
+const floorShadow = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), floorShadowMat);
+floorShadow.rotation.x = -Math.PI / 2;
+floorShadow.position.y = -2.05;
+floorShadow.receiveShadow = true;
+scene.add(floorShadow);
+
+const gridHelper = new THREE.GridHelper(22, 28, '#28456C', '#162236');
+gridHelper.position.y = -2.04;
+gridHelper.material.transparent = true;
+gridHelper.material.opacity = 0.42;
+scene.add(gridHelper);
+
+// =====================================================================
+// 6. SHARED METALLIC & HARDWARE MATERIALS
+// =====================================================================
+const GPU_LEN = 7.40; // X: -3.70 .. +3.70 (Flagship 357mm ROG Astral proportions!)
+const GPU_H   = 2.66; // Y: -1.33 .. +1.33
+
+const gunmetalMat = new THREE.MeshStandardMaterial({
+  map: shroudTex, color: '#DAE4F2', roughness: 0.34, metalness: 0.64
+});
+const brushedSilverMat = new THREE.MeshStandardMaterial({
+  color: '#C8D2E0', roughness: 0.24, metalness: 0.84
+});
+const darkAnodizedMat = new THREE.MeshStandardMaterial({
+  color: '#2B3342', roughness: 0.38, metalness: 0.65
+});
+const copperMat = new THREE.MeshStandardMaterial({
+  color: '#E07C48', emissive: '#FF3812', emissiveIntensity: 0.0,
+  roughness: 0.22, metalness: 0.90
+});
+const alumFinMat = new THREE.MeshStandardMaterial({
+  color: '#CBD5E2', roughness: 0.28, metalness: 0.86
+});
+const goldMat = new THREE.MeshStandardMaterial({
+  color: '#F2C14E', roughness: 0.22, metalness: 0.92
+});
+const fanBladeMat = new THREE.MeshStandardMaterial({
+  color: '#1A1F28', roughness: 0.34, metalness: 0.36
+});
+const thermalPadMat = new THREE.MeshStandardMaterial({
+  color: '#6DA8C6', roughness: 0.74, metalness: 0.04
+});
+const crimsonAccentMat = new THREE.MeshStandardMaterial({
+  color: '#E62E4D', emissive: '#FF2448', emissiveIntensity: 0.45, roughness: 0.32, metalness: 0.45
+});
+
+// Master GPU Root Group (gentle levitating display hover)
+const gpuRoot = new THREE.Group();
+gpuRoot.position.y = 0.08;
+scene.add(gpuRoot);
+
+// 6 Explodable Hardware Layer Containers (ordered Front +Z -> Back -Z!)
+// Base Z positions when assembled (explode = 0); generous CAD offsets when exploded (explode = 1)!
+const layerSpecs = [
+  { name: 'shroud',    baseZ:  0.66, explodeZ:  4.65 }, // Layer 0: Front CNC Shroud + 3 Axial-Tech Fans
+  { name: 'frame',     baseZ:  0.40, explodeZ:  2.95 }, // Layer 1: Die-Cast Frame + Aura Sync RGB Lightbar
+  { name: 'heatsink',  baseZ:  0.14, explodeZ:  1.25 }, // Layer 2: 88 Aluminum Fins + 8 Copper Heatpipes
+  { name: 'vapor',     baseZ: -0.10, explodeZ: -0.35 }, // Layer 3: Pure Copper Vapor Chamber + Thermal Pads
+  { name: 'pcb',       baseZ: -0.34, explodeZ: -2.45 }, // Layer 4: Matte-Black PCB + GB202 + 16x GDDR7 + 24+7 VRM
+  { name: 'backplate', baseZ: -0.60, explodeZ: -4.45 }, // Layer 5: CNC Aluminum Backplate + 4th Rear Exhaust Fan
+];
+const layers = layerSpecs.map(spec => {
+  const g = new THREE.Group();
+  g.position.z = spec.baseZ;
+  gpuRoot.add(g);
+  return { ...spec, group: g, highlight: 0.0 };
+});
+
+// Helper: Rounded Chamfered Plate Shape with Optional Circular Cutout Holes!
+function makeRoundedPlateGeo(w, h, r, depth, holes = [], bevel = 0.035) {
+  const hw = w / 2, hh = h / 2;
+  const s = new THREE.Shape();
+  s.moveTo(-hw + r, -hh);
+  s.lineTo( hw - r, -hh);
+  s.quadraticCurveTo( hw, -hh,  hw, -hh + r);
+  s.lineTo( hw,  hh - r);
+  s.quadraticCurveTo( hw,  hh,  hw - r,  hh);
+  s.lineTo(-hw + r,  hh);
+  s.quadraticCurveTo(-hw,  hh, -hw,  hh - r);
+  s.lineTo(-hw, -hh + r);
+  s.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
+
+  for (const hc of holes) {
+    const hole = new THREE.Path();
+    hole.absarc(hc.x, hc.y, hc.r, 0, Math.PI * 2, true);
+    s.holes.push(hole);
+  }
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth,
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 3,
+    curveSegments: 28
+  });
+  geo.translate(0, 0, -depth / 2);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Helper: Sculpted 9-Blade Aerodynamic Axial-Tech Fan (Twisted Curved Blades + Outer Barrier Ring + Brushed Hub!)
+const spinningFans = [];
+function createAxialTechFan(radius = 0.96, reversed = false) {
+  const fg = new THREE.Group();
+
+  // Machined metallic center motor hub + spun concentric cap
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.28, radius * 0.30, 0.14, 24), darkAnodizedMat);
+  hub.rotation.x = Math.PI / 2;
+  fg.add(hub);
+  const hubCap = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.22, radius * 0.22, 0.155, 24), brushedSilverMat);
+  hubCap.rotation.x = Math.PI / 2;
+  fg.add(hubCap);
+  const hubRing = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.23, 0.015, 8, 28), crimsonAccentMat);
+  hubRing.position.z = 0.075;
+  fg.add(hubRing);
+
+  // Outer Axial-Tech barrier ring (signature ROG continuous outer ring linking all blade tips!)
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.96, radius * 0.96, 0.12, 36, 1, true), fanBladeMat);
+  ring.rotation.x = Math.PI / 2;
+  fg.add(ring);
+  const ringLip = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.96, 0.022, 8, 36), darkAnodizedMat);
+  ringLip.position.z = 0.055;
+  fg.add(ringLip);
+
+  // 9 genuinely curved, aerodynamically pitched fan blades!
+  const bladeShape = new THREE.Shape();
+  bladeShape.moveTo(0, -0.04);
+  bladeShape.quadraticCurveTo(radius * 0.34, 0.14, radius * 0.67, 0.09);
+  bladeShape.lineTo(radius * 0.67, -0.07);
+  bladeShape.quadraticCurveTo(radius * 0.30, -0.04, 0, -0.10);
+  bladeShape.closePath();
+  const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, { depth: 0.018, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.005, bevelSegments: 1 });
+  bladeGeo.translate(radius * 0.26, 0, -0.009);
+
+  const bladeCount = 9;
+  for (let i = 0; i < bladeCount; i++) {
+    const a = (i / bladeCount) * Math.PI * 2;
+    const pivot = new THREE.Group();
+    pivot.rotation.z = a;
+    const bm = new THREE.Mesh(bladeGeo, fanBladeMat);
+    bm.rotation.x = reversed ? -0.44 : 0.44;
+    bm.castShadow = true;
+    pivot.add(bm);
+    fg.add(pivot);
+  }
+
+  spinningFans.push({ group: fg, dir: reversed ? 1 : -1 });
+  return fg;
+}
+
+// =====================================================================
+// LAYER 0 (+Z): CNC FRONT SHROUD + TRIPLE AXIAL-TECH FANS!
+// =====================================================================
+const fanCentersX = [-2.22, 0.0, 2.22];
+const shroudHoles = fanCentersX.map(fx => ({ x: fx, y: 0, r: 1.02 }));
+const shroudFaceGeo = makeRoundedPlateGeo(GPU_LEN, GPU_H, 0.22, 0.18, shroudHoles, 0.045);
+// Remap shroud UV smoothly across width/height
+const shPos = shroudFaceGeo.attributes.position;
+const shUv  = shroudFaceGeo.attributes.uv;
+for (let i = 0; i < shPos.count; i++) {
+  shUv.setXY(i, (shPos.getX(i) + GPU_LEN / 2) / GPU_LEN, (shPos.getY(i) + GPU_H / 2) / GPU_H);
+}
+const shroudMesh = new THREE.Mesh(shroudFaceGeo, gunmetalMat);
+shroudMesh.castShadow = true;
+shroudMesh.receiveShadow = true;
+layers[0].group.add(shroudMesh);
+
+// Precision Machined Chamfered Aluminum Fan Rings + 3 Spinning Axial-Tech Fans!
+fanCentersX.forEach((fx, idx) => {
+  const bezel = new THREE.Mesh(new THREE.TorusGeometry(1.03, 0.042, 12, 40), brushedSilverMat);
+  bezel.position.set(fx, 0, 0.105);
+  layers[0].group.add(bezel);
+
+  // Subtle decorative CNC corner accent bars around each fan well
+  const fan = createAxialTechFan(0.96, idx === 1); // Center fan counter-rotates like real ROG Alternate Spinning!
+  fan.position.set(fx, 0, 0.02);
+  layers[0].group.add(fan);
+});
+
+// Sculpted Machined Top/Bottom Shroud Side Trim Strips + Titanium Corner Armor Plates + Recessed Hex Screws!
+[-1, 1].forEach(sy => {
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(GPU_LEN - 0.55, 0.08, 0.24), brushedSilverMat);
+  trim.position.set(0, sy * (GPU_H / 2 - 0.04), 0.02);
+  layers[0].group.add(trim);
+});
+[-1, 1].forEach(sx => {
+  // Brushed titanium end-cap armor plate
+  const endArmor = new THREE.Mesh(new THREE.BoxGeometry(0.32, GPU_H - 0.36, 0.045), brushedSilverMat);
+  endArmor.position.set(sx * (GPU_LEN / 2 - 0.22), 0, 0.12);
+  layers[0].group.add(endArmor);
+  // Slender chamfered ROG crimson micro-slit light trim recessed inside end armor
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.055, GPU_H * 0.44, 0.03), crimsonAccentMat);
+  bar.position.set(sx * (GPU_LEN / 2 - 0.16), 0, 0.145);
+  layers[0].group.add(bar);
+  // Corner machined titanium hex bolts (top & bottom)
+  [-1, 1].forEach(sy => {
+    const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.05, 6), brushedSilverMat);
+    bolt.rotation.x = Math.PI / 2;
+    bolt.position.set(sx * (GPU_LEN / 2 - 0.24), sy * (GPU_H / 2 - 0.22), 0.145);
+    layers[0].group.add(bolt);
+  });
+});
+// Center-bridge brushed titanium chamfer plates & recessed bolts between the 3 fans!
+[-1.11, 1.11].forEach(bx => {
+  [-1, 1].forEach(sy => {
+    const bridgeBolt = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.05, 6), brushedSilverMat);
+    bridgeBolt.rotation.x = Math.PI / 2;
+    bridgeBolt.position.set(bx, sy * (GPU_H / 2 - 0.24), 0.14);
+    layers[0].group.add(bridgeBolt);
+  });
+});
+
+// =====================================================================
+// LAYER 1: DIE-CAST STRUCTURAL FRAME + AURA SYNC ARGB LIGHTBAR!
+// =====================================================================
+// Hollow structural frame rails (top, bottom, left, right + internal cross braces!)
+const topRail = new THREE.Mesh(new THREE.BoxGeometry(GPU_LEN - 0.22, 0.18, 0.28), darkAnodizedMat);
+topRail.position.set(0, GPU_H / 2 - 0.12, 0);
+layers[1].group.add(topRail);
+const botRail = new THREE.Mesh(new THREE.BoxGeometry(GPU_LEN - 0.22, 0.16, 0.28), darkAnodizedMat);
+botRail.position.set(0, -GPU_H / 2 + 0.12, 0);
+layers[1].group.add(botRail);
+[-1, 1].forEach(sx => {
+  const sideRail = new THREE.Mesh(new THREE.BoxGeometry(0.18, GPU_H - 0.20, 0.28), darkAnodizedMat);
+  sideRail.position.set(sx * (GPU_LEN / 2 - 0.14), 0, 0);
+  layers[1].group.add(sideRail);
+});
+[-1.12, 1.12].forEach(bx => {
+  const brace = new THREE.Mesh(new THREE.BoxGeometry(0.11, GPU_H - 0.32, 0.10), brushedSilverMat);
+  brace.position.set(bx, 0, 0.04);
+  layers[1].group.add(brace);
+});
+
+// Signature ROG Astral Full-Length Animated Aura Sync ARGB Lightbar (Custom GLSL Shader!)
+const auraUniforms = {
+  uTime: { value: 0 },
+  uOverclock: { value: 0.0 }
+};
+const auraMat = new THREE.ShaderMaterial({
+  uniforms: auraUniforms,
+  vertexShader: `
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    uniform float uOverclock;
+    varying vec2 vUv;
+    vec3 hsv2rgb(vec3 c) {
+      vec4 K = vec4(1.0, 2.0/3.0, 1.0/3.0, 3.0);
+      vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+      return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+    }
+    void main() {
+      // Smooth cyber cyan-violet-magenta Aura Sync wave -> blazing crimson-amber pulse in Overclock!
+      float hue = fract(0.54 + 0.28 * sin(vUv.x * 3.8 - uTime * 1.35));
+      vec3 rgbCol = hsv2rgb(vec3(hue, 0.88, 1.0));
+      float ocPulse = 0.72 + 0.28 * sin(vUv.x * 10.0 - uTime * 6.5);
+      vec3 ocCol = mix(vec3(1.0, 0.14, 0.22), vec3(1.0, 0.65, 0.14), ocPulse);
+      vec3 col = mix(rgbCol, ocCol, uOverclock) * (1.25 + uOverclock * 0.45);
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `
+});
+const rgbBarTop = new THREE.Mesh(new THREE.BoxGeometry(GPU_LEN - 0.75, 0.085, 0.11), auraMat);
+rgbBarTop.position.set(0, GPU_H / 2 - 0.015, 0.08);
+layers[1].group.add(rgbBarTop);
+const rgbBarSide = new THREE.Mesh(new THREE.BoxGeometry(GPU_LEN - 0.90, 0.065, 0.045), auraMat);
+rgbBarSide.position.set(0, GPU_H / 2 - 0.09, 0.14);
+layers[1].group.add(rgbBarSide);
+
+// =====================================================================
+// LAYER 2: 88 HIGH-DENSITY ALUMINUM FINS + 8 CURVED COPPER HEATPIPES!
+// =====================================================================
+const finCount = 88;
+const finGeo = new THREE.BoxGeometry(0.022, GPU_H - 0.44, 0.44);
+const finInst = new THREE.InstancedMesh(finGeo, alumFinMat, finCount);
+finInst.castShadow = true;
+finInst.receiveShadow = true;
+const dummy = new THREE.Object3D();
+for (let i = 0; i < finCount; i++) {
+  const fx = -3.32 + (i / (finCount - 1)) * 6.64;
+  // Stepped clearance cutout around central vapor chamber & rear pass-through zone
+  const isPassThrough = fx > 1.35;
+  dummy.position.set(fx, 0, isPassThrough ? -0.02 : 0.0);
+  dummy.scale.set(1, isPassThrough ? 0.96 : 1.0, isPassThrough ? 1.05 : 1.0);
+  dummy.updateMatrix();
+  finInst.setMatrixAt(i, dummy.matrix);
+}
+finInst.instanceMatrix.needsUpdate = true;
+layers[2].group.add(finInst);
+
+// 8 Authentic Sintered Curved Pure Copper Heatpipes weaving from Vapor Chamber through entire Fin Stack!
+const pipeYs = [-0.94, -0.68, -0.42, -0.16, 0.16, 0.42, 0.68, 0.94];
+pipeYs.forEach((py, idx) => {
+  const spreadY = py * 1.02;
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-3.36, spreadY * 0.92, -0.04),
+    new THREE.Vector3(-2.10, spreadY * 0.85,  0.02),
+    new THREE.Vector3(-0.45, py * 0.44,      -0.16), // Sweeps down into central Vapor Chamber contact zone!
+    new THREE.Vector3( 1.25, spreadY * 0.82,  0.03),
+    new THREE.Vector3( 3.34, spreadY * 0.95, -0.02),
+  ]);
+  const pMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 36, 0.056, 12, false), copperMat);
+  pMesh.castShadow = true;
+  layers[2].group.add(pMesh);
+
+  // Machined crimped copper heatpipe end-caps at far right & left!
+  [-3.37, 3.35].forEach((ex, ei) => {
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 8), copperMat);
+    cap.position.set(ex, spreadY * (ei === 0 ? 0.92 : 0.95), ei === 0 ? -0.04 : -0.02);
+    layers[2].group.add(cap);
+  });
+});
+
+// =====================================================================
+// LAYER 3: PURE COPPER VAPOR CHAMBER COLDPLATE & THERMAL PADS!
+// =====================================================================
+const vaporGeo = makeRoundedPlateGeo(2.55, 1.98, 0.16, 0.11, [], 0.02);
+const vaporMesh = new THREE.Mesh(vaporGeo, copperMat);
+vaporMesh.position.set(-0.42, 0, 0);
+vaporMesh.castShadow = true;
+vaporMesh.receiveShadow = true;
+layers[3].group.add(vaporMesh);
+
+// Raised mirror-milled GPU die contact pedestal on Vapor Chamber
+const dieContact = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.02, 0.06), copperMat);
+dieContact.position.set(-0.42, 0, -0.075);
+layers[3].group.add(dieContact);
+
+// Sculpted Sky-Blue Thermal Interface Pads matching 16x GDDR7 Ring & Dual VRM Columns!
+const padSpecs = [
+  [-0.42,  0.76, 1.25, 0.24],
+  [-0.42, -0.76, 1.25, 0.24],
+  [-1.20,  0.00, 0.24, 1.32],
+  [ 0.36,  0.00, 0.24, 1.32],
+  [-2.05,  0.00, 0.28, 1.95], // Left VRM thermal pad
+  [ 1.10,  0.00, 0.28, 1.95], // Right VRM thermal pad
+];
+padSpecs.forEach(([px, py, pw, ph]) => {
+  const pm = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, 0.055), thermalPadMat);
+  pm.position.set(px, py, -0.07);
+  layers[3].group.add(pm);
+});
+
+// =====================================================================
+// LAYER 4: FLAGSHIP MATTE-BLACK PCB + GB202 SILICON DIE + 16x GDDR7 + 24+7 VRM + REAR I/O!
+// =====================================================================
+const PCB_LEN = 5.15; // Authentic compact flagship PCB leaving pass-through window on far right for 4th fan!
+const PCB_X0  = -1.02; // Anchored toward rear I/O left side!
+const pcbBoardMat = new THREE.MeshStandardMaterial({ map: pcbTex, roughness: 0.46, metalness: 0.14 });
+const pcbGeo = makeRoundedPlateGeo(PCB_LEN, GPU_H - 0.28, 0.08, 0.075, [], 0.012);
+const pPos = pcbGeo.attributes.position, pUv = pcbGeo.attributes.uv;
+for (let i = 0; i < pPos.count; i++) {
+  pUv.setXY(i, (pPos.getX(i) + PCB_LEN / 2) / PCB_LEN, (pPos.getY(i) + (GPU_H - 0.28) / 2) / (GPU_H - 0.28));
+}
+const pcbMesh = new THREE.Mesh(pcbGeo, pcbBoardMat);
+pcbMesh.position.set(PCB_X0, 0, 0);
+pcbMesh.castShadow = true;
+pcbMesh.receiveShadow = true;
+layers[4].group.add(pcbMesh);
+
+// PCIe 5.0 x16 Gold Edge Connector Tab + Individual Gold Fingers along Bottom Edge!
+const pcieTab = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.26, 0.068), darkAnodizedMat);
+pcieTab.position.set(-1.55, -(GPU_H - 0.28) / 2 - 0.11, 0);
+layers[4].group.add(pcieTab);
+const fingerGeo = new THREE.BoxGeometry(0.026, 0.19, 0.078);
+const fingerInst = new THREE.InstancedMesh(fingerGeo, goldMat, 44);
+for (let i = 0; i < 44; i++) {
+  if (i === 10 || i === 11) continue; // Authentic PCIe keying notch!
+  dummy.position.set(-2.62 + i * 0.050, -(GPU_H - 0.28) / 2 - 0.13, 0);
+  dummy.scale.set(1, 1, 1);
+  dummy.updateMatrix();
+  fingerInst.setMatrixAt(i, dummy.matrix);
+}
+fingerInst.instanceMatrix.needsUpdate = true;
+layers[4].group.add(fingerInst);
+
+// 16-Pin 12V-2x6 600W Recessed Power Connector along Top-Right Edge of PCB!
+const pwrConn = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.26, 0.26), darkAnodizedMat);
+pwrConn.position.set(1.12, (GPU_H - 0.28) / 2 - 0.06, 0.10);
+layers[4].group.add(pwrConn);
+for (let p = 0; p < 6; p++) {
+  const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.12, 8), goldMat);
+  pin.position.set(0.94 + p * 0.072, (GPU_H - 0.28) / 2 + 0.06, 0.12);
+  layers[4].group.add(pin);
+}
+
+// CENTERPIECE: GB202 Blackwell Flagship Silicon Die Package!
+const DIE_X = -0.42;
+const pkgSubstrate = new THREE.Mesh(
+  new THREE.BoxGeometry(1.16, 1.16, 0.05),
+  new THREE.MeshStandardMaterial({ color: '#18362B', roughness: 0.42, metalness: 0.18 })
+);
+pkgSubstrate.position.set(DIE_X, 0, 0.055);
+layers[4].group.add(pkgSubstrate);
+
+// Stainless Steel Protective Shim Frame around Silicon Die
+const shimMat = new THREE.MeshStandardMaterial({ color: '#C2CCD8', roughness: 0.22, metalness: 0.90 });
+[[-0.52, 0, 0.07, 1.12], [0.52, 0, 0.07, 1.12], [0, 0.52, 1.12, 0.07], [0, -0.52, 1.12, 0.07]].forEach(([sx, sy, sw, sh]) => {
+  const sm = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, 0.04), shimMat);
+  sm.position.set(DIE_X + sx, sy, 0.088);
+  layers[4].group.add(sm);
+});
+
+// Mirror-Polished Iridescent GB202 Silicon Die!
+const siliconDieMat = new THREE.MeshStandardMaterial({
+  map: dieTex,
+  color: '#A8C8EE',
+  emissive: '#38B8FF',
+  emissiveIntensity: 0.18,
+  roughness: 0.08,
+  metalness: 0.92
+});
+const siliconDie = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.78, 0.055), siliconDieMat);
+siliconDie.position.set(DIE_X, 0, 0.095);
+layers[4].group.add(siliconDie);
+
+// 16x GDDR7 32GB Memory IC Modules in Precision 512-bit Ring Around GB202!
+const gddr7Mat = new THREE.MeshStandardMaterial({ map: gddr7Tex, roughness: 0.36, metalness: 0.22 });
+const gddr7Coords = [
+  // Top row (5)
+  [-0.96,  0.76], [-0.69,  0.76], [-0.42,  0.76], [-0.15,  0.76], [ 0.12,  0.76],
+  // Bottom row (5)
+  [-0.96, -0.76], [-0.69, -0.76], [-0.42, -0.76], [-0.15, -0.76], [ 0.12, -0.76],
+  // Left column (3)
+  [-1.22,  0.34], [-1.22,  0.00], [-1.22, -0.34],
+  // Right column (3)
+  [ 0.38,  0.34], [ 0.38,  0.00], [ 0.38, -0.34],
+];
+const gddr7Geo = new THREE.BoxGeometry(0.22, 0.26, 0.06);
+gddr7Coords.forEach(([gx, gy]) => {
+  const chip = new THREE.Mesh(gddr7Geo, gddr7Mat);
+  chip.position.set(gx, gy, 0.072);
+  chip.castShadow = true;
+  layers[4].group.add(chip);
+});
+
+// 24+7 Phase VRM Power Delivery (Dual Columns of Alloy Chokes + Metallic Solid Capacitors!)
+const chokeMat = new THREE.MeshStandardMaterial({ color: '#46505E', roughness: 0.34, metalness: 0.82 });
+const capMat   = new THREE.MeshStandardMaterial({ color: '#D4DCE6', roughness: 0.20, metalness: 0.90 });
+const vrmChokeGeo = new THREE.BoxGeometry(0.18, 0.18, 0.13);
+const vrmCapGeo   = new THREE.CylinderGeometry(0.062, 0.062, 0.14, 14);
+vrmCapGeo.rotateX(Math.PI / 2);
+
+[-2.08, 1.05].forEach(colX => {
+  for (let r = 0; r < 10; r++) {
+    const cy = -0.96 + (r / 9) * 1.92;
+    const choke = new THREE.Mesh(vrmChokeGeo, chokeMat);
+    choke.position.set(colX, cy, 0.105);
+    layers[4].group.add(choke);
+    const cap = new THREE.Mesh(vrmCapGeo, capMat);
+    cap.position.set(colX + (colX < 0 ? -0.26 : 0.26), cy, 0.11);
+    layers[4].group.add(cap);
+  }
+});
+
+// Rear Stainless Steel I/O Bracket + Louver Exhaust Vents + Triple DisplayPort 2.1b & Dual HDMI 2.1b!
+const ioBracket = new THREE.Mesh(new THREE.BoxGeometry(0.055, GPU_H + 0.18, 0.96), brushedSilverMat);
+ioBracket.position.set(-GPU_LEN / 2 + 0.03, 0.05, 0.20);
+ioBracket.castShadow = true;
+layers[4].group.add(ioBracket);
+// Mounting top PCIe screw tab
+const ioTab = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.055, 0.96), brushedSilverMat);
+ioTab.position.set(-GPU_LEN / 2 - 0.08, GPU_H / 2 + 0.14, 0.20);
+layers[4].group.add(ioTab);
+// 5 Recessed DisplayPort / HDMI stainless housings with dark inner connector cavities
+for (let p = 0; p < 5; p++) {
+  const py = -0.82 + p * 0.40;
+  const portHousing = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.13, 0.26), brushedSilverMat);
+  portHousing.position.set(-GPU_LEN / 2 + 0.01, py, 0.02);
+  layers[4].group.add(portHousing);
+  const portSlot = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.08, 0.20), darkAnodizedMat);
+  portSlot.position.set(-GPU_LEN / 2 - 0.035, py, 0.02);
+  layers[4].group.add(portSlot);
+  // Slotted honeycomb-style exhaust louvers on upper Z row of the I/O bracket
+  const louver = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.24, 0.14), darkAnodizedMat);
+  louver.position.set(-GPU_LEN / 2 + 0.028, py, 0.44);
+  layers[4].group.add(louver);
+}
+
+// =====================================================================
+// LAYER 5 (-Z): CNC ANODIZED ALUMINUM BACKPLATE + 4TH REAR EXHAUST FAN!
+// =====================================================================
+const rearFanX = 2.22; // Signature ROG Astral 4th fan aligned with right pass-through fin zone!
+const backplateGeo = makeRoundedPlateGeo(GPU_LEN, GPU_H, 0.20, 0.11, [{ x: rearFanX, y: 0, r: 0.96 }], 0.028);
+const backplateBodyMat = new THREE.MeshStandardMaterial({
+  color: '#343D4D', roughness: 0.34, metalness: 0.72
+});
+const backplateMesh = new THREE.Mesh(backplateGeo, backplateBodyMat);
+backplateMesh.castShadow = true;
+backplateMesh.receiveShadow = true;
+layers[5].group.add(backplateMesh);
+
+// Precision Exterior (-Z ONLY!) Brushed Titanium ROG Astral Graphic Plate (Zero Mirrored Text from Front!)
+const bpDecalShape = new THREE.Shape();
+{
+  const w = GPU_LEN - 0.06, h = GPU_H - 0.06, r = 0.18;
+  const hw = w / 2, hh = h / 2;
+  bpDecalShape.moveTo(-hw + r, -hh);
+  bpDecalShape.lineTo( hw - r, -hh);
+  bpDecalShape.quadraticCurveTo( hw, -hh,  hw, -hh + r);
+  bpDecalShape.lineTo( hw,  hh - r);
+  bpDecalShape.quadraticCurveTo( hw,  hh,  hw - r,  hh);
+  bpDecalShape.lineTo(-hw + r,  hh);
+  bpDecalShape.quadraticCurveTo(-hw,  hh, -hw,  hh - r);
+  bpDecalShape.lineTo(-hw, -hh + r);
+  bpDecalShape.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
+  const fh = new THREE.Path();
+  // Mirror hole X because this decal mesh is rotated Y = Math.PI to face strictly outward (-Z)!
+  fh.absarc(-rearFanX, 0, 0.97, 0, Math.PI * 2, true);
+  bpDecalShape.holes.push(fh);
+}
+const bpDecalGeo = new THREE.ShapeGeometry(bpDecalShape, 32);
+const bpdPos = bpDecalGeo.attributes.position, bpdUv = bpDecalGeo.attributes.uv;
+for (let i = 0; i < bpdPos.count; i++) {
+  bpdUv.setXY(i, (bpdPos.getX(i) + GPU_LEN / 2) / GPU_LEN, (bpdPos.getY(i) + GPU_H / 2) / GPU_H);
+}
+const backplateDecalMat = new THREE.MeshStandardMaterial({
+  map: backplateTex, color: '#E2ECFA', roughness: 0.30, metalness: 0.62, side: THREE.FrontSide
+});
+const backplateDecal = new THREE.Mesh(bpDecalGeo, backplateDecalMat);
+backplateDecal.rotation.y = Math.PI; // Faces strictly -Z (rear exterior)!
+backplateDecal.position.z = -0.088;
+layers[5].group.add(backplateDecal);
+
+// Interior (+Z) CNC Milled Thermal Pad Strips on Inner Backplate (Visible cleanly during Exploded View!)
+[[-2.05, 0, 0.24, 1.85], [-0.42, 0.76, 1.20, 0.22], [-0.42, -0.76, 1.20, 0.22], [1.05, 0, 0.24, 1.85]].forEach(([px, py, pw, ph]) => {
+  const innerPad = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, 0.03), thermalPadMat);
+  innerPad.position.set(px, py, 0.092);
+  layers[5].group.add(innerPad);
+});
+
+// Signature 4th Rear Exhaust Fan recessed cleanly inside Backplate cutout!
+const rearFanBezel = new THREE.Mesh(new THREE.TorusGeometry(0.97, 0.042, 12, 38), brushedSilverMat);
+rearFanBezel.position.set(rearFanX, 0, -0.065);
+layers[5].group.add(rearFanBezel);
+const rearFan = createAxialTechFan(0.90, true);
+rearFan.rotation.y = Math.PI; // Facing outward toward rear (-Z)!
+rearFan.position.set(rearFanX, 0, -0.02);
+layers[5].group.add(rearFan);
+
+// Machined Stainless GPU Retention X-Bracket + 4 Torx Screws behind Die!
+const xBracketG = new THREE.Group();
+xBracketG.position.set(DIE_X, 0, -0.07);
+[-Math.PI / 4, Math.PI / 4].forEach(rot => {
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.14, 0.04), brushedSilverMat);
+  arm.rotation.z = rot;
+  xBracketG.add(arm);
+});
+[[-0.38, -0.38], [0.38, -0.38], [-0.38, 0.38], [0.38, 0.38]].forEach(([sx, sy]) => {
+  const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.07, 6), goldMat);
+  screw.rotation.x = Math.PI / 2;
+  screw.position.set(sx, sy, -0.01);
+  xBracketG.add(screw);
+});
+layers[5].group.add(xBracketG);
+
+// =====================================================================
+// 7. ANIMATED 3D THERMAL AIRFLOW STREAMLINES (160 Particles: Cool Intake -> Warm Exhaust!)
+// =====================================================================
+const airflowGroup = new THREE.Group();
+airflowGroup.visible = false;
+gpuRoot.add(airflowGroup);
+
+const AIR_COUNT = 156;
+const airParticles = [];
+const airGeo = new THREE.CapsuleGeometry(0.028, 0.34, 4, 6);
+airGeo.rotateX(Math.PI / 2); // Align capsule streak along Z airflow direction!
+
+for (let i = 0; i < AIR_COUNT; i++) {
+  const mat = new THREE.MeshBasicMaterial({
+    color: '#38E8FF',
+    transparent: true,
+    opacity: 0.85,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  const m = new THREE.Mesh(airGeo, mat);
+  airflowGroup.add(m);
+  const fanIdx = i % 3;
+  const ang = (i * 2.399) % (Math.PI * 2);
+  const rad = 0.22 + ((i * 17) % 100) / 100 * 0.72;
+  airParticles.push({
+    mesh: m, mat,
+    fx: fanCentersX[fanIdx],
+    rx: Math.cos(ang) * rad,
+    ry: Math.sin(ang) * rad,
+    t: Math.random(),
+    spd: 0.42 + (i % 7) * 0.05,
+    fanIdx
+  });
+}
+
+// =====================================================================
+// 8. ANIMATED PCB POWER & DATA FLOW PULSES (12V-2x6 -> VRM -> GB202 -> 16x GDDR7!)
+// =====================================================================
+const powerGroup = new THREE.Group();
+powerGroup.visible = false;
+layers[4].group.add(powerGroup); // Moves seamlessly WITH the PCB layer during explosion!
+
+const powerPaths = [];
+// Power input -> Right & Left VRM -> GB202 Die -> Radiating to GDDR7 Ring!
+const routeDefs = [
+  [[1.12, 1.12], [1.05, 0.65], [1.05, 0.15], [0.35, 0.15], [-0.42, 0.0]],
+  [[1.12, 1.12], [1.05, 0.85], [-0.42, 0.85], [-2.08, 0.72], [-2.08, 0.0], [-0.42, 0.0]],
+  [[1.12, 1.12], [1.05, -0.55], [0.20, -0.55], [-0.42, 0.0]],
+  [[-0.42, 0.0], [-0.42,  0.76], [-0.96,  0.76]],
+  [[-0.42, 0.0], [-0.42, -0.76], [ 0.12, -0.76]],
+  [[-0.42, 0.0], [-1.22,  0.00], [-1.22,  0.34]],
+  [[-0.42, 0.0], [ 0.38,  0.00], [ 0.38, -0.34]],
+  [[-0.42, 0.0], [-1.55, -1.20]], // Data bus to PCIe 5.0 fingers!
+];
+const pulseGeo = new THREE.SphereGeometry(0.055, 8, 8);
+const powerPulses = [];
+
+routeDefs.forEach((pts, ri) => {
+  const vecs = pts.map(([x, y]) => new THREE.Vector3(x, y, 0.145));
+  const curve = new THREE.CatmullRomCurve3(vecs);
+  const isPowerRail = ri < 3;
+  const lineMat = new THREE.MeshBasicMaterial({
+    color: isPowerRail ? '#FFB834' : '#38E8FF',
+    transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false
+  });
+  powerGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.015, 6, false), lineMat));
+  powerPaths.push(curve);
+
+  for (let p = 0; p < 3; p++) {
+    const pMat = new THREE.MeshBasicMaterial({
+      color: isPowerRail ? '#FFE066' : '#78F6FF',
+      transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const pm = new THREE.Mesh(pulseGeo, pMat);
+    powerGroup.add(pm);
+    powerPulses.push({ mesh: pm, curve, t: (p / 3) + ri * 0.11, spd: isPowerRail ? 0.62 : 0.85 });
+  }
+});
+
+// =====================================================================
+// 9. INTERACTIVE CONTROLS, MODES, BOM SELECTION & TELEMETRY
+// =====================================================================
+let currentMode = 'studio';
+let targetExplode = 0.0;
+let currentExplode = 0.0;
+let airflowOn = false;
+let powerOn = false;
+let selectedLayerIdx = -1;
+
+const modeTargets = {
+  studio: {
+    bg: new THREE.Color('#0A0E16'),
+    hemiSky: new THREE.Color('#DCEBFF'), hemiGnd: new THREE.Color('#182232'), hemiInt: 0.68,
+    keyCol: new THREE.Color('#FFFFFF'), keyInt: 2.05,
+    cyanInt: 1.15, warmInt: 0.72, envInt: 0.85,
+    gridOp: 0.42, shadowOp: 0.36,
+    oc: 0.0, copperEm: 0.0, dieEm: 0.18, thermLight: 0.0,
+    watt: '142W', temp: '44°C', rpm: '1350', fanSpd: 6.5
+  },
+  blueprint: {
+    bg: new THREE.Color('#EEF2F7'),
+    hemiSky: new THREE.Color('#FFFFFF'), hemiGnd: new THREE.Color('#C8D2E0'), hemiInt: 1.18,
+    keyCol: new THREE.Color('#FFFFFF'), keyInt: 1.72,
+    cyanInt: 0.45, warmInt: 0.38, envInt: 0.65,
+    gridOp: 0.26, shadowOp: 0.14,
+    oc: 0.0, copperEm: 0.0, dieEm: 0.08, thermLight: 0.0,
+    watt: '118W', temp: '39°C', rpm: '1100', fanSpd: 5.0
+  },
+  overclock: {
+    bg: new THREE.Color('#13080D'),
+    hemiSky: new THREE.Color('#FF9E8A'), hemiGnd: new THREE.Color('#1E0B14'), hemiInt: 0.56,
+    keyCol: new THREE.Color('#FFE0D4'), keyInt: 2.25,
+    cyanInt: 0.55, warmInt: 1.65, envInt: 0.72,
+    gridOp: 0.48, shadowOp: 0.42,
+    oc: 1.0, copperEm: 0.52, dieEm: 1.25, thermLight: 3.4,
+    watt: '575W', temp: '82°C', rpm: '3200', fanSpd: 18.5
+  }
+};
+
+function setMode(mode, silent = false) {
+  if (!modeTargets[mode]) return;
+  currentMode = mode;
+  document.body.classList.remove('mode-studio', 'mode-blueprint', 'mode-overclock');
+  document.body.classList.add(`mode-${mode}`);
+  ['studio', 'blueprint', 'overclock'].forEach(m => document.getElementById(`btn-${m}`).classList.toggle('active', m === mode));
+  const tgt = modeTargets[mode];
+  document.getElementById('val-watt').textContent = tgt.watt;
+  document.getElementById('val-temp').textContent = tgt.temp;
+  document.getElementById('val-rpm').textContent  = tgt.rpm;
+
+  if (mode === 'overclock') {
+    setAirflow(true, true);
+    setPowerFlow(true, true);
+  }
+  if (!silent) playMechClick(mode === 'overclock' ? 920 : 660);
+}
+
+function snapModeImmediate(mode) {
+  setMode(mode, true);
+  const tgt = modeTargets[mode];
+  scene.background.copy(tgt.bg);
+  scene.environmentIntensity = tgt.envInt;
+  hemiLight.color.copy(tgt.hemiSky); hemiLight.groundColor.copy(tgt.hemiGnd); hemiLight.intensity = tgt.hemiInt;
+  keyLight.color.copy(tgt.keyCol); keyLight.intensity = tgt.keyInt;
+  cyanRimLight.intensity = tgt.cyanInt; warmRimLight.intensity = tgt.warmInt;
+  gridHelper.material.opacity = tgt.gridOp;
+  floorShadowMat.opacity = tgt.shadowOp;
+  auraUniforms.uOverclock.value = tgt.oc;
+  copperMat.emissiveIntensity = tgt.copperEm;
+  siliconDieMat.emissiveIntensity = tgt.dieEm;
+  thermalCoreLight.intensity = tgt.thermLight;
+}
+
+function setExplode(val, silent = false) {
+  const prev = targetExplode;
+  targetExplode = Math.max(0, Math.min(1, val));
+  document.getElementById('explode-slider').value = Math.round(targetExplode * 100);
+  const btn = document.getElementById('btn-explode');
+  btn.classList.toggle('active', targetExplode > 0.15);
+  btn.textContent = targetExplode > 0.15 ? '复位合体' : '一键拆解';
+  if (!silent && Math.abs(targetExplode - prev) > 0.2) playExplodeServo(targetExplode > prev);
+}
+
+function setAirflow(on, silent = false) {
+  airflowOn = on;
+  airflowGroup.visible = on;
+  document.getElementById('btn-airflow').classList.toggle('active', on);
+  if (!silent) playMechClick(on ? 840 : 520);
+}
+
+function setPowerFlow(on, silent = false) {
+  powerOn = on;
+  powerGroup.visible = on;
+  document.getElementById('btn-power').classList.toggle('active', on);
+  if (!silent) playMechClick(on ? 980 : 560);
+}
+
+let camGoalPos = null;
+let camGoalTarget = null;
+controls.addEventListener('start', () => { camGoalPos = null; camGoalTarget = null; });
+
+function easeCameraTo(px, py, pz, tx, ty, tz) {
+  camGoalPos = new THREE.Vector3(px, py, pz);
+  camGoalTarget = new THREE.Vector3(tx, ty, tz);
+}
+
+document.getElementById('btn-studio').addEventListener('click', () => setMode('studio'));
+document.getElementById('btn-blueprint').addEventListener('click', () => setMode('blueprint'));
+document.getElementById('btn-overclock').addEventListener('click', () => setMode('overclock'));
+document.getElementById('btn-explode').addEventListener('click', () => {
+  const opening = targetExplode <= 0.25;
+  setExplode(opening ? 1.0 : 0.0);
+  if (opening) easeCameraTo(11.2, 4.7, 10.8, -0.15, 0.0, 0.05);
+  else easeCameraTo(5.8, 3.1, 12.6, -0.68, 0.05, 0.0);
+});
+document.getElementById('explode-slider').addEventListener('input', e => setExplode(Number(e.target.value) / 100, true));
+document.getElementById('btn-airflow').addEventListener('click', () => setAirflow(!airflowOn));
+document.getElementById('btn-power').addEventListener('click', () => {
+  setPowerFlow(!powerOn);
+  if (powerOn) {
+    if (targetExplode < 0.75) setExplode(1.0);
+    easeCameraTo(4.5, 1.45, layers[4].explodeZ + 3.05, -0.55, -0.02, layers[4].explodeZ);
+  }
+});
+document.getElementById('btn-sound').addEventListener('click', e => {
+  soundEnabled = !soundEnabled;
+  e.target.textContent = soundEnabled ? '音效: 开' : '音效: 关';
+});
+
+// BOM Interactive Click -> Auto-Explode, Spotlight Selected Layer & Smooth Camera Focus!
+document.querySelectorAll('.bom-item').forEach(el => {
+  el.addEventListener('click', () => {
+    const idx = Number(el.dataset.layer);
+    selectedLayerIdx = (selectedLayerIdx === idx) ? -1 : idx;
+    document.querySelectorAll('.bom-item').forEach(item => item.classList.toggle('selected', Number(item.dataset.layer) === selectedLayerIdx));
+    if (selectedLayerIdx >= 0 && targetExplode < 0.85) setExplode(1.0);
+    if (selectedLayerIdx === 4) {
+      setPowerFlow(true, true);
+      easeCameraTo(4.5, 1.45, layers[4].explodeZ + 3.05, -0.55, -0.02, layers[4].explodeZ);
+    } else if (selectedLayerIdx === 5) {
+      easeCameraTo(-6.6, 2.8, layers[5].explodeZ - 8.2, 0.0, 0.05, layers[5].explodeZ);
+    } else if (selectedLayerIdx >= 0) {
+      easeCameraTo(11.2, 4.7, 10.8, -0.15, 0.08, layers[selectedLayerIdx].explodeZ * 0.45);
+    }
+    playMechClick(760 + idx * 65);
+  });
+});
+
+// Apply URL params cleanly for automated multi-angle visual QA!
+if (['studio', 'blueprint', 'overclock'].includes(params.get('mode'))) snapModeImmediate(params.get('mode'));
+if (params.has('explode')) {
+  const ev = parseFloat(params.get('explode'));
+  if (!isNaN(ev)) { setExplode(ev, true); currentExplode = targetExplode; }
+}
+if (params.get('airflow') === '1') setAirflow(true, true);
+if (params.get('power') === '1') setPowerFlow(true, true);
+
+window.__setCam = name => {
+  if (name === 'pcb') {
+    // Mathematically unobstructed diagonal camera sitting behind Layers 0..2 & clear right of Layer 3!
+    const pcbZ = layers[4].group.position.z;
+    camera.position.set(4.5, 1.45, pcbZ + 3.05);
+    controls.target.set(-0.55, -0.02, pcbZ);
+  } else if (name === 'front') {
+    camera.position.set(1.0, 0.55, 11.4);
+    controls.target.set(-0.45, 0.05, 0.4);
+  } else if (name === 'rear') {
+    camera.position.set(-6.2, 2.8, -11.6);
+    controls.target.set(0.0, 0.05, -0.4);
+  } else {
+    if (currentExplode > 0.35) {
+      // Wide dramatic 45° industrial CAD exploded showcase framing all 6 separated layers cleanly!
+      camera.position.set(11.2, 4.7, 10.8);
+      controls.target.set(-0.15, 0.0, 0.05);
+    } else {
+      camera.position.set(5.8, 3.1, 12.6);
+      controls.target.set(-0.68, 0.05, 0.0);
+    }
+  }
+  controls.update();
+};
+if (params.get('cam')) {
+  // Position layers immediately before aiming camera at PCB!
+  layers.forEach(l => l.group.position.z = l.baseZ + (l.explodeZ - l.baseZ) * currentExplode);
+  window.__setCam(params.get('cam'));
+}
+
+// =====================================================================
+// 10. 15.0s CINEMA AUTO-SHOWCASE RECORDER (#btn-record)
+// =====================================================================
+let cinemaActive = false;
+let cinemaStart = 0;
+let mediaRecorder = null;
+let recordedChunks = [];
+
+function startCinemaRecording() {
+  if (cinemaActive) return;
+  cinemaActive = true;
+  window.__RECORD_DONE = false;
+  cinemaStart = performance.now();
+
+  snapModeImmediate('studio');
+  setExplode(0.0, true); currentExplode = 0.0;
+  setAirflow(false, true); setPowerFlow(false, true);
+  camera.position.set(6.8, 3.6, 11.4);
+  controls.target.set(0.0, 0.08, 0.0);
+  controls.update();
+
+  document.getElementById('dock').style.display = 'none';
+  document.getElementById('right-hud').style.display = 'none';
+  document.getElementById('bom-card').style.display = 'none';
+
+  const stream = renderer.domElement.captureStream(30);
+  const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+  recordedChunks = [];
+  mediaRecorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_800_000 });
+  mediaRecorder.ondataavailable = ev => { if (ev.data.size > 0) recordedChunks.push(ev.data); };
+  mediaRecorder.onstop = () => {
+    const blob = new Blob(recordedChunks, { type: 'video/webm' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'rtx5090_teardown_raw.webm';
+    a.click();
+    window.__RECORD_DONE = true;
+    document.getElementById('dock').style.display = '';
+    document.getElementById('right-hud').style.display = '';
+    document.getElementById('bom-card').style.display = '';
+  };
+  mediaRecorder.start();
+
+  // 15.0s Choreography:
+  // 0.0-3.2s: Studio Assembled Hero -> Smooth 6-Layer Explode (1.2s)
+  // 3.2-8.0s: Glide Close Past Copper Heatpipes, GB202 Die & GDDR7 PCB (4.4s Power Flow On!)
+  // 8.0-11.2s: Blueprint White Studio Technical Orbit (8.0s) + Airflow On (9.0s)
+  // 11.2-15.0s: Overclock 575W Stress-Test Finale! (11.2s Crimson Magma Mode + Full Airflow + Reassemble Slam 13.4s!)
+  setTimeout(() => setExplode(1.0), 1200);
+  setTimeout(() => setPowerFlow(true), 4400);
+  setTimeout(() => setMode('blueprint'), 8000);
+  setTimeout(() => setAirflow(true), 9000);
+  setTimeout(() => setMode('overclock'), 11200);
+  setTimeout(() => setExplode(0.22), 13400);
+  setTimeout(() => {
+    cinemaActive = false;
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+  }, 15000);
+}
+document.getElementById('btn-record').addEventListener('click', startCinemaRecording);
+
+// =====================================================================
+// 11. MAIN ANIMATION LOOP
+// =====================================================================
+const clock = new THREE.Clock();
+let curFanSpd = 6.5;
+const cCool = new THREE.Color('#38E8FF');
+const cWarm = new THREE.Color('#FFA230');
+const cHot  = new THREE.Color('#FF2A3C');
+const cBpCool = new THREE.Color('#0284C7');
+const cBpWarm = new THREE.Color('#EA580C');
+const cBpHot  = new THREE.Color('#DC2626');
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.getElapsedTime();
+
+  // 1) Smooth Mode Interpolation
+  const tgt = modeTargets[currentMode];
+  const k = 1 - Math.exp(-dt * 3.8);
+  scene.background.lerp(tgt.bg, k);
+  scene.environmentIntensity += (tgt.envInt - scene.environmentIntensity) * k;
+  hemiLight.color.lerp(tgt.hemiSky, k);
+  hemiLight.groundColor.lerp(tgt.hemiGnd, k);
+  hemiLight.intensity += (tgt.hemiInt - hemiLight.intensity) * k;
+  keyLight.color.lerp(tgt.keyCol, k);
+  keyLight.intensity += (tgt.keyInt - keyLight.intensity) * k;
+  cyanRimLight.intensity += (tgt.cyanInt - cyanRimLight.intensity) * k;
+  warmRimLight.intensity += (tgt.warmInt - warmRimLight.intensity) * k;
+  gridHelper.material.opacity += (tgt.gridOp - gridHelper.material.opacity) * k;
+  floorShadowMat.opacity += (tgt.shadowOp - floorShadowMat.opacity) * k;
+  auraUniforms.uTime.value = t;
+  auraUniforms.uOverclock.value += (tgt.oc - auraUniforms.uOverclock.value) * k;
+  copperMat.emissiveIntensity += (tgt.copperEm - copperMat.emissiveIntensity) * k;
+  siliconDieMat.emissiveIntensity += ((tgt.dieEm + (powerOn ? 0.45 : 0)) - siliconDieMat.emissiveIntensity) * k;
+  thermalCoreLight.intensity += (tgt.thermLight - thermalCoreLight.intensity) * k;
+  curFanSpd += (tgt.fanSpd - curFanSpd) * k;
+
+  // 2) Smooth 6-Layer Exploded View Animation + Gentle Levitation + BOM Layer Lift!
+  currentExplode += (targetExplode - currentExplode) * Math.min(1, dt * 6.5);
+  gpuRoot.position.y = 0.08 + Math.sin(t * 1.45) * 0.055;
+  layers.forEach((l, idx) => {
+    const zPos = l.baseZ + (l.explodeZ - l.baseZ) * currentExplode;
+    const selLift = (selectedLayerIdx === idx) ? 0.32 + Math.sin(t * 5.0) * 0.04 : 0.0;
+    l.group.position.z = zPos;
+    l.group.position.y += (selLift - l.group.position.y) * Math.min(1, dt * 8.0);
+  });
+
+  // 3) Spin all 4 Quad Axial-Tech Fans smoothly!
+  for (const f of spinningFans) {
+    f.group.rotation.z += f.dir * curFanSpd * dt;
+  }
+
+  // 4) Animate 3D Thermal Airflow Streamlines (Cool Intake -> Warm Fin Heating -> Hot Rear Exhaust!)
+  if (airflowGroup.visible) {
+    const zFront = layers[0].group.position.z + 1.45;
+    const zBack  = layers[5].group.position.z - 1.55;
+    const speedBoost = currentMode === 'overclock' ? 1.85 : 1.0;
+    const isBp = currentMode === 'blueprint';
+    const colA = isBp ? cBpCool : cCool;
+    const colB = isBp ? cBpWarm : cWarm;
+    const colC = isBp ? cBpHot  : cHot;
+    const targetBlend = isBp ? THREE.NormalBlending : THREE.AdditiveBlending;
+    for (const ap of airParticles) {
+      if (ap.mat.blending !== targetBlend) {
+        ap.mat.blending = targetBlend;
+        ap.mat.needsUpdate = true;
+      }
+      ap.t = (ap.t + ap.spd * speedBoost * dt) % 1.0;
+      const u = ap.t;
+      const z = zFront + (zBack - zFront) * u;
+      // Gentle swirling intake vortex before fans, straightening through heatsink fins, flaring out rear!
+      const swirl = (1.0 - u) * 0.65;
+      const angOff = swirl * Math.sin(t * 3.0 + ap.fanIdx);
+      const sx = ap.fx + ap.rx * Math.cos(angOff) - ap.ry * Math.sin(angOff);
+      let sy = ap.ry * Math.cos(angOff) + ap.rx * Math.sin(angOff);
+      // Left & Center fans deflect warm air gently upward/out top heatsink vents; Right fan shoots straight through 4th rear exhaust fan!
+      if (ap.fanIdx !== 2 && u > 0.52) {
+        sy += Math.pow((u - 0.52) / 0.48, 1.5) * 1.35;
+      }
+      ap.mesh.position.set(sx, sy, z);
+      // Color transitions cool icy cyan -> warm amber -> hot crimson exhaust!
+      if (u < 0.48) {
+        ap.mat.color.copy(colA).lerp(colB, u / 0.48);
+      } else {
+        ap.mat.color.copy(colB).lerp(colC, (u - 0.48) / 0.52);
+      }
+      const env = Math.sin(u * Math.PI);
+      ap.mat.opacity = env * (isBp ? 0.86 : (currentMode === 'overclock' ? 0.95 : 0.78));
+    }
+  }
+
+  // 5) Animate PCB Power & GDDR7 Data Pulses!
+  if (powerGroup.visible) {
+    const pBoost = currentMode === 'overclock' ? 1.75 : 1.0;
+    for (const pp of powerPulses) {
+      pp.t = (pp.t + pp.spd * pBoost * dt) % 1.0;
+      pp.curve.getPointAt(pp.t, pp.mesh.position);
+      const sc = 0.75 + Math.sin(pp.t * Math.PI) * 0.55;
+      pp.mesh.scale.setScalar(sc);
+    }
+  }
+
+  // 6) 15.0s Cinema Camera Choreography
+  if (cinemaActive) {
+    const ct = Math.min(15.0, (performance.now() - cinemaStart) / 1000);
+    const ss = (e0, e1, x) => { const u = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return u * u * (3 - 2 * u); };
+    const pcbIn  = ss(3.2, 4.8, ct);
+    const pcbOut = ss(7.2, 8.6, ct);
+    const pcbB   = pcbIn * (1.0 - pcbOut);
+
+    const orbitAng = 0.58 + ss(0.0, 15.0, ct) * 1.35;
+    const rad = 14.8 + ss(1.2, 3.0, ct) * 1.4 - ss(13.2, 15.0, ct) * 2.2;
+    const h   =  3.6 + ss(1.2, 3.2, ct) * 1.1;
+
+    const orbitX = Math.sin(orbitAng) * rad;
+    const orbitY = h;
+    const orbitZ = Math.cos(orbitAng) * rad;
+
+    // Unobstructed diagonal PCB + GB202 Die + 16x GDDR7 showcase camera!
+    const pcbZ = layers[4].group.position.z;
+    const pcbCamX = 4.6 - ss(4.4, 7.2, ct) * 0.5;
+    const pcbCamY = 1.55 - ss(4.4, 7.2, ct) * 0.25;
+    const pcbCamZ = pcbZ + 3.05;
+
+    const cx = orbitX * (1 - pcbB) + pcbCamX * pcbB;
+    const cy = orbitY * (1 - pcbB) + pcbCamY * pcbB;
+    const cz = orbitZ * (1 - pcbB) + pcbCamZ * pcbB;
+
+    const lx = (-0.15) * (1 - pcbB) + (-0.52) * pcbB;
+    const ly =  0.04   * (1 - pcbB) + (-0.02) * pcbB;
+    const lz =  0.05   * (1 - pcbB) + pcbZ    * pcbB;
+
+    camera.position.set(cx, cy, cz);
+    camera.lookAt(lx, ly, lz);
+  } else {
+    if (camGoalPos && camGoalTarget) {
+      const ck = 1 - Math.exp(-dt * 4.5);
+      camera.position.lerp(camGoalPos, ck);
+      controls.target.lerp(camGoalTarget, ck);
+      if (camera.position.distanceTo(camGoalPos) < 0.04) {
+        camGoalPos = null;
+        camGoalTarget = null;
+      }
+    }
+    controls.update();
+  }
+
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+animate();
+</script>
+</body>
+</html>
