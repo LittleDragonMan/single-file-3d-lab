@@ -28,6 +28,7 @@
 | **5. 3D 果冻锦鲤池 (`jelly_koi_pond.html`)** | [🐸 点击在线喂鱼跃蛙](https://littledragonman.github.io/single-file-3d-lab/jelly_koi_pond.html) | 零方块全曲面雕塑东方微缩荷塘、超清透椭圆 GLSL 果冻水体与焦散、7 条实时 S 弯变形红金锦鲤与活体抢食 AI、眨眼咕呱跨荷叶跳跃的雕塑树蛙、22 瓣重瓣粉莲与竹筒惊鹿流水、翡翠夏池/蜜桃落日/萤火夜池三态切换 |
 | **6. 3D 山水碗中村 (`bowl_village_fuji.html`)** | [🏯 点击在线赏碗中村](https://littledragonman.github.io/single-file-3d-lab/bowl_village_fuji.html) | 手绘青海波青花白瓷碗与胡桃木筷架托盘、连续脊状分形东方远山与贴山飞瀑、GLSL 弯曲波光溪流、朱红太鼓桥与鸟居、精细五瓣樱花与 6 层松针树冠、点击民居点灯升炊烟与晴日樱春/晚霞炊烟/飞雪夜村三态切换 |
 | **7. ROG RTX 5090 夜神 3D 拆解 (`rtx5090_teardown.html`)** | [🔧 点击在线拆 5090 夜神](https://littledragonman.github.io/single-file-3d-lab/rtx5090_teardown.html) | 6 层精密 CAD 爆炸拆解、CNC 钛灰装甲与四联轴流风扇（含背部第 4 排风扇）、Aura Sync 动态 GLSL 灯带、88 片铝鳍片与 8 根纯铜热管、纯铜均热板、黑金 PCB（GB202 硅晶圆 + 16 颗 32GB GDDR7 + 24+7 相供电）、3D 散热风道、12V-2x6 电流脉冲与暗黑棚拍/工程白棚/575W 满载烤机三模式切换 |
+| **8. A380 涡扇发动机 Trent 970 (`trent970_engine.html`)** | [✈️ 点击拉推力杆试车](https://littledragonman.github.io/single-file-3d-lab/trent970_engine.html) | 96 段 C² 样条极致圆滑航空整流罩与镜面进气唇口、24 叶参数化扭转宽弦钛合金风扇与白色螺旋整流锥、N1/N2/N3 三转子实时联动、18 支喷油嘴 GLSL 环形燃烧室火焰、剖面/360° 闭罩切换、6 段同轴爆炸分解、双涵道 3D 气流与 340 kN TOGA 满推起飞尾焰 |
 
 ---
 
@@ -136,6 +137,22 @@
 
 <p align="center">
   <img src="./assets/rtx5090_3modes.jpg" alt="ROG RTX 5090 夜神三模式实拍对比" width="760" />
+</p>
+
+---
+
+## ✈️ Demo 8：A380 涡扇发动机（Trent 970 Turbofan 3D Cutaway Lab）
+
+<p align="center">
+  <img src="./assets/trent970_exploded.png" alt="A380 涡扇发动机 Trent 970 六段同轴剖面爆炸视图" width="720" />
+</p>
+
+- **Ultra-Smooth C² Aerospace Surfaces & 24-Blade Titanium Fan**：`SplineCurve` 加密插值 + `72–96` 段平滑 `LatheGeometry` 车削整流罩、镜面防冰进气唇口与耐热钛合金尾喷锥；24 片参数化索引放样 NACA 扭转宽弦钛合金叶片搭配标志性白色安全螺旋整流锥。
+- **Triple-Spool Core, Annular Combustor & 6-Stage Axial Explode**：N1（风扇+低压涡轮）、N2（中压压气机+中压涡轮反向旋转）、N3（高压压气机+高压涡轮）三转子按真实速比联动，18 支黄铜喷油嘴搭配 GLSL 环形涡流燃烧室火焰，支持一键切换「剖面透视 / 360° 无缝闭罩」与 6 段同轴爆炸分解。
+- **Interactive Thrust Lever & TOGA 340 kN Take-Off Finale**：拖动推力杆（0%–100%）实时联动 N1/EGT/推力遥测、双涵道 3D 气流与 Fresnel 柔边羽化马赫尾焰，支持暗黑机库 / 工程白棚 / TOGA 满推起飞三模式切换与 15 秒电影级录屏。
+
+<p align="center">
+  <img src="./assets/trent970_3modes.jpg" alt="A380 涡扇发动机三模式实拍对比" width="760" />
 </p>
 
 ---
