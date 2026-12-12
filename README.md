@@ -29,6 +29,7 @@
 | **6. 3D 山水碗中村 (`bowl_village_fuji.html`)** | [🏯 点击在线赏碗中村](https://littledragonman.github.io/single-file-3d-lab/bowl_village_fuji.html) | 手绘青海波青花白瓷碗与胡桃木筷架托盘、连续脊状分形东方远山与贴山飞瀑、GLSL 弯曲波光溪流、朱红太鼓桥与鸟居、精细五瓣樱花与 6 层松针树冠、点击民居点灯升炊烟与晴日樱春/晚霞炊烟/飞雪夜村三态切换 |
 | **7. ROG RTX 5090 夜神 3D 拆解 (`rtx5090_teardown.html`)** | [🔧 点击在线拆 5090 夜神](https://littledragonman.github.io/single-file-3d-lab/rtx5090_teardown.html) | 6 层精密 CAD 爆炸拆解、CNC 钛灰装甲与四联轴流风扇（含背部第 4 排风扇）、Aura Sync 动态 GLSL 灯带、88 片铝鳍片与 8 根纯铜热管、纯铜均热板、黑金 PCB（GB202 硅晶圆 + 16 颗 32GB GDDR7 + 24+7 相供电）、3D 散热风道、12V-2x6 电流脉冲与暗黑棚拍/工程白棚/575W 满载烤机三模式切换 |
 | **8. A380 涡扇发动机 Trent 970 (`trent970_engine.html`)** | [✈️ 点击拉推力杆试车](https://littledragonman.github.io/single-file-3d-lab/trent970_engine.html) | 96 段 C² 样条极致圆滑航空整流罩与镜面进气唇口、24 叶参数化扭转宽弦钛合金风扇与白色螺旋整流锥、N1/N2/N3 三转子实时联动、18 支喷油嘴 GLSL 环形燃烧室火焰、剖面/360° 闭罩切换、6 段同轴爆炸分解、双涵道 3D 气流与 340 kN TOGA 满推起飞尾焰 |
+| **9. 3D 浮空岛 (`floating_island.html`)** | [🏝️ 点击登临浮空岛](https://littledragonman.github.io/single-file-3d-lab/floating_island.html) | 吉卜力天空微缩箱庭、柔焦水彩流云、环绕木露台风车塔、半木石屋与卷曲羽化炊烟、零穿模实心小木舟、FBM 焦散翡翠碧泉与同源色无缝倾泻飞瀑、10 组底部 3 棱魔力晶簇与 5 座可点击弹跳共鸣的嶙峋卫星浮岛、右侧天空参数滑块面板、晴空晨曦/晚霞云海/360° 水晶极光夜三态切换 |
 
 ---
 
@@ -153,6 +154,22 @@
 
 <p align="center">
   <img src="./assets/trent970_3modes.jpg" alt="A380 涡扇发动机三模式实拍对比" width="760" />
+</p>
+
+---
+
+## 🏝️ Demo 9：3D 浮空岛（Floating Island 3D Sky Diorama）
+
+<p align="center">
+  <img src="./assets/island_morning_clean.png" alt="3D 浮空岛天空之城晨曦全景" width="720" />
+</p>
+
+- **Ghibli-Inspired Sky Diorama & Painterly Clouds**：起伏草甸高原、分层悬崖岩壁与 22 条成对水滴叶悬垂藤蔓，搭配程序化多瓣柔焦水彩积云；岛顶配备环绕木露台旋转风车塔、半木结构石砌小屋（格窗、门廊提灯与卷曲羽化炊烟）、木拱桥、干爽实心底板小木舟与多分支橡树/樱花树。
+- **Unified FBM Caustics Creek-to-Waterfall & Orbiting Rune Islets**：山泉湖与溪道采用逐顶点水深羽化 + 白色岸边浪沫 + 双层 2D 噪声 FBM 流动焦散，并在崖口全宽无缝弯折倾泻为同源翡翠色飞瀑；5 座 3D 噪声雕琢的不规则卫星浮岛携迷你树与发光符文石碑绕岛公转，点击即触发弹性跳动与 Web Audio 晶铃共鸣。
+- **Sky Control Panel & 360° Panoramic Crystal Aurora Night**：右侧实时参数滑块可随时调节浮空高度、瀑布流速、风车转速与岛屿缓转；一键丝滑切换 **天空之城晨曦 → 晚霞云海 → 水晶极光夜（360° 全景 GLSL 极光穹幕 + 56 只萤火虫 + 10 组底部青紫魔力晶簇与荧光瀑布）**，内置 15 秒电影级运镜录屏。
+
+<p align="center">
+  <img src="./assets/floating_island_3modes.jpg" alt="3D 浮空岛三模式实拍对比" width="760" />
 </p>
 
 ---

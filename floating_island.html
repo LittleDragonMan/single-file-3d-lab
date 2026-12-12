@@ -1,0 +1,2128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>浮空岛 · Floating Island 3D 天空之城实验室</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #8CCBF5;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: #16304B;
+    transition: background 0.6s ease, color 0.5s ease;
+  }
+  #canvas-wrap { position: fixed; inset: 0; width: 100%; height: 100%; cursor: grab; }
+  #canvas-wrap:active { cursor: grabbing; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* Top-Left Editorial Title */
+  #title-card {
+    position: fixed; left: 26px; top: 22px; z-index: 12; pointer-events: none;
+    max-width: 280px;
+  }
+  .brand-tag {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 10.5px; font-weight: 800; letter-spacing: 2.1px;
+    color: #0E69A8; text-transform: uppercase;
+    transition: color 0.45s ease;
+  }
+  .brand-dot { width: 7px; height: 7px; border-radius: 50%; background: #10B981; box-shadow: 0 0 10px #10B981; }
+  .ed-title {
+    margin-top: 4px; font-size: 32px; font-weight: 900; line-height: 1.12; letter-spacing: 0.6px;
+    color: #0E2944; text-shadow: 0 2px 14px rgba(255,255,255,0.45);
+    transition: color 0.45s ease, text-shadow 0.45s ease;
+  }
+  .ed-sub {
+    margin-top: 5px; font-size: 11.5px; line-height: 1.52; color: #2D5173;
+    transition: color 0.45s ease;
+  }
+
+  /* Right-Side Signature Floating Parameter Panel (3D-05 Hallmark!) */
+  #param-panel {
+    position: fixed; right: 24px; top: 22px; z-index: 14;
+    width: 226px;
+    background: rgba(255, 255, 255, 0.78);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.72);
+    border-radius: 16px; padding: 12px 14px 11px;
+    box-shadow: 0 12px 32px rgba(18, 58, 98, 0.14);
+    transition: all 0.45s ease;
+  }
+  .param-head {
+    display: flex; justify-content: space-between; align-items: center;
+    padding-bottom: 7px; margin-bottom: 9px;
+    border-bottom: 1px solid rgba(22, 64, 108, 0.12);
+    font-size: 10.5px; font-weight: 800; letter-spacing: 1.3px; color: #165B8E;
+  }
+  .param-row { margin-bottom: 9px; }
+  .param-row:last-of-type { margin-bottom: 6px; }
+  .param-top {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11.5px; font-weight: 700; color: #1D3E5E; margin-bottom: 3px;
+  }
+  .param-val { font-family: Consolas, monospace; font-size: 11px; color: #0E7490; }
+  input[type="range"] { width: 100%; accent-color: #0EA5E9; cursor: pointer; height: 4px; }
+  .param-tip {
+    margin-top: 6px; padding-top: 7px;
+    border-top: 1px dashed rgba(22, 64, 108, 0.14);
+    font-size: 10.5px; line-height: 1.5; color: #4A6A8A;
+  }
+
+  /* Bottom Floating Mood & Action Dock */
+  #dock {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    z-index: 20; display: flex; align-items: center; gap: 6px;
+    padding: 8px 12px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.84);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border: 1.5px solid rgba(255, 255, 255, 0.78);
+    box-shadow: 0 12px 32px rgba(18, 58, 98, 0.16);
+    transition: all 0.45s ease;
+  }
+  .btn {
+    appearance: none; border: 1.5px solid rgba(18, 66, 114, 0.14);
+    background: rgba(242, 248, 255, 0.92); color: #173756;
+    font-family: inherit; font-size: 12px; font-weight: 600;
+    padding: 6.5px 12px; border-radius: 999px; cursor: pointer;
+    transition: all 0.18s ease; white-space: nowrap;
+  }
+  .btn:hover { background: #E0F2FE; border-color: #0EA5E9; color: #0B3B66; transform: translateY(-1px); }
+  .btn.active { background: #0E69A8; color: #FFFFFF; border-color: #0E69A8; font-weight: 700; }
+  .sep { width: 1px; height: 18px; background: rgba(18, 66, 114, 0.16); margin: 0 2px; }
+
+  /* Sunset Theme */
+  body.mode-sunset { background: #E69374; color: #3D1F18; }
+  body.mode-sunset .brand-tag { color: #B4411E; }
+  body.mode-sunset .brand-dot { background: #F59E0B; box-shadow: 0 0 10px #F59E0B; }
+  body.mode-sunset .ed-title { color: #3B1810; }
+  body.mode-sunset .ed-sub { color: #6B3626; }
+  body.mode-sunset #param-panel,
+  body.mode-sunset #dock { background: rgba(255, 246, 238, 0.84); border-color: rgba(245, 178, 132, 0.55); }
+  body.mode-sunset .btn.active { background: #D9532F; border-color: #D9532F; color: #FFFFFF; }
+
+  /* Crystal Aurora Night Theme */
+  body.mode-night { background: #071024; color: #E2F1FF; }
+  body.mode-night .brand-tag { color: #38F2FF; }
+  body.mode-night .brand-dot { background: #38F2FF; box-shadow: 0 0 12px #38F2FF; }
+  body.mode-night .ed-title { color: #F2FAFF; text-shadow: 0 2px 18px rgba(56, 242, 255, 0.35); }
+  body.mode-night .ed-sub { color: #8FB2D4; }
+  body.mode-night #param-panel,
+  body.mode-night #dock {
+    background: rgba(10, 20, 42, 0.80);
+    border-color: rgba(56, 242, 255, 0.28);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+  }
+  body.mode-night .param-head { color: #5CE8FF; border-color: rgba(92, 232, 255, 0.18); }
+  body.mode-night .param-top { color: #DCEEFF; }
+  body.mode-night .param-val { color: #38F2FF; }
+  body.mode-night .param-tip { color: #89A8C8; border-color: rgba(92, 232, 255, 0.16); }
+  body.mode-night .btn { background: rgba(20, 36, 68, 0.90); color: #D8ECFF; border-color: rgba(92, 232, 255, 0.22); }
+  body.mode-night .btn.active { background: #22D3EE; color: #051324; border-color: #22D3EE; }
+
+  body.clean-mode #dock,
+  body.clean-mode #param-panel { display: none !important; }
+  body.clean-mode.hide-title #title-card { display: none !important; }
+
+  @media (max-width: 900px) {
+    #param-panel { display: none; }
+    #dock { max-width: 96vw; overflow-x: auto; padding: 6px 8px; }
+  }
+</style>
+</head>
+<body>
+<div id="canvas-wrap"></div>
+
+<div id="title-card">
+  <div class="brand-tag"><span class="brand-dot"></span>SKY SANCTUARY · 3D LAB</div>
+  <div class="ed-title">浮空岛</div>
+  <div class="ed-sub">悬浮于云海之上的天空秘境 · 旋转木帆风车、贴崖直泻飞瀑、底部魔力晶簇与极光夜空</div>
+</div>
+
+<div id="param-panel">
+  <div class="param-head"><span>天空参数面板</span><span>LIVE</span></div>
+  <div class="param-row">
+    <div class="param-top"><span>浮空高度</span><span class="param-val" id="v-alt">1.0×</span></div>
+    <input type="range" id="sl-alt" min="0" max="100" value="50" />
+  </div>
+  <div class="param-row">
+    <div class="param-top"><span>瀑布流速</span><span class="param-val" id="v-wf">1.0×</span></div>
+    <input type="range" id="sl-wf" min="20" max="240" value="100" />
+  </div>
+  <div class="param-row">
+    <div class="param-top"><span>风车转速</span><span class="param-val" id="v-mill">1.0×</span></div>
+    <input type="range" id="sl-mill" min="0" max="260" value="100" />
+  </div>
+  <div class="param-row">
+    <div class="param-top"><span>岛屿缓转</span><span class="param-val" id="v-spin">0.4×</span></div>
+    <input type="range" id="sl-spin" min="0" max="150" value="40" />
+  </div>
+  <div class="param-tip">点击浮石弹跳奏响晶铃 · 点击小屋/风车点灯升炊烟 · 点击湖面起涟漪</div>
+</div>
+
+<div id="dock">
+  <button class="btn active" id="btn-morning">天空晨曦</button>
+  <button class="btn" id="btn-sunset">晚霞云海</button>
+  <button class="btn" id="btn-night">水晶极光夜</button>
+  <div class="sep"></div>
+  <button class="btn" id="btn-chime">星晶共鸣</button>
+  <button class="btn" id="btn-sound">音效: 开</button>
+  <button class="btn" id="btn-record">录制演示</button>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// =====================================================================
+// 1. URL PARAMS (?clean=1, ?notitle=1, ?mode=morning|sunset|night, ?cam=hero|waterfall|under|windmill)
+// =====================================================================
+const params = new URLSearchParams(window.location.search);
+if (params.get('clean') === '1') document.body.classList.add('clean-mode');
+if (params.get('notitle') === '1') document.body.classList.add('hide-title');
+
+// =====================================================================
+// 2. PROCEDURAL WEB AUDIO (Crystal Wind-Chime, Water Splash & Hearth Pop)
+// =====================================================================
+let audioCtx = null;
+let soundEnabled = true;
+function ensureAudio() {
+  if (!soundEnabled) return null;
+  if (!audioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) audioCtx = new Ctx();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+function playCrystalChime(baseFreq = 659.25) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  [1, 1.5, 2.0, 2.5].forEach((m, i) => {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = i % 2 === 0 ? 'sine' : 'triangle';
+    osc.frequency.setValueAtTime(baseFreq * m, now + i * 0.045);
+    g.gain.setValueAtTime(0.0001, now + i * 0.045);
+    g.gain.exponentialRampToValueAtTime(0.08 / (i + 1), now + i * 0.045 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.045 + 1.15);
+    osc.connect(g); g.connect(ctx.destination);
+    osc.start(now + i * 0.045); osc.stop(now + i * 0.045 + 1.2);
+  });
+}
+function playWaterDrop() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(420, now);
+  osc.frequency.exponentialRampToValueAtTime(1080, now + 0.11);
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.exponentialRampToValueAtTime(0.11, now + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+  osc.connect(g); g.connect(ctx.destination);
+  osc.start(now); osc.stop(now + 0.18);
+}
+
+// =====================================================================
+// 3. PROCEDURAL BOTANICAL & ARCHITECTURAL TEXTURES (ZERO EXTERNAL IMAGES!)
+// =====================================================================
+// 3.1 Lush Botanical Sunlit Oak Leaf Cluster Texture (Alpha-Cutout Sprig — Zero Blobby Balls!)
+function makeLeafSprigTexture(palette = ['#2E7D3B', '#43A047', '#66BB6A', '#9CCC65']) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, 512, 512);
+  // Subtle twig stems
+  g.strokeStyle = '#5C4030';
+  g.lineWidth = 6;
+  g.lineCap = 'round';
+  g.beginPath(); g.moveTo(256, 480); g.quadraticCurveTo(246, 310, 256, 120); g.stroke();
+  g.lineWidth = 4;
+  [[256, 360, 140, 260], [256, 320, 380, 230], [256, 220, 160, 130], [256, 200, 360, 120]].forEach(([x0, y0, x1, y1]) => {
+    g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+  });
+  // 52 crisp overlapping pointed botanical leaves
+  let seed = 1337;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  for (let i = 0; i < 56; i++) {
+    const a = rnd() * Math.PI * 2;
+    const rad = Math.pow(rnd(), 0.6) * 185;
+    const lx = 256 + Math.cos(a) * rad;
+    const ly = 248 + Math.sin(a) * rad * 0.92;
+    const ang = a + (rnd() - 0.5) * 1.1;
+    const len = 34 + rnd() * 28;
+    const wid = 16 + rnd() * 14;
+    g.save();
+    g.translate(lx, ly);
+    g.rotate(ang);
+    g.fillStyle = palette[Math.floor(rnd() * palette.length)];
+    g.beginPath();
+    g.moveTo(-len * 0.5, 0);
+    g.quadraticCurveTo(0, -wid, len * 0.5, 0);
+    g.quadraticCurveTo(0, wid, -len * 0.5, 0);
+    g.fill();
+    // Delicate central leaf vein
+    g.strokeStyle = 'rgba(255,255,230,0.28)';
+    g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(-len * 0.4, 0); g.lineTo(len * 0.4, 0); g.stroke();
+    g.restore();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// 3.2 Warm Plastered Stone Windmill Wall Texture
+function makeStoneWallTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#EAE0CE';
+  g.fillRect(0, 0, 512, 512);
+  // Subtle warm plaster variations & lower stone masonry band
+  for (let i = 0; i < 650; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(180,158,128,0.14)' : 'rgba(255,252,244,0.18)';
+    g.fillRect((i * 73) % 512, (i * 139) % 512, 18, 12);
+  }
+  // Stone base courses along bottom third
+  for (let row = 0; row < 6; row++) {
+    const y = 340 + row * 28;
+    for (let col = 0; col < 8; col++) {
+      const x = (col * 68 + (row % 2) * 34) % 512;
+      g.fillStyle = (row + col) % 2 === 0 ? '#A8A298' : '#969086';
+      g.fillRect(x + 2, y + 2, 62, 23);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// 3.3 Terracotta Shingle Roof Texture
+function makeRoofTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#B84B32';
+  g.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 18) {
+    g.fillStyle = (y / 18) % 2 === 0 ? '#C9593E' : '#A63E28';
+    g.fillRect(0, y, 256, 15);
+    g.strokeStyle = 'rgba(60, 18, 10, 0.35)';
+    g.lineWidth = 2;
+    g.beginPath(); g.moveTo(0, y + 16); g.lineTo(256, y + 16); g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// 3.4 Soft Radial Mist Puff Texture (Dreamy Dissolving Waterfall Mist — Zero Hard Bubbles!)
+function makeMistTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+  gr.addColorStop(0.0, 'rgba(248, 253, 255, 0.82)');
+  gr.addColorStop(0.42, 'rgba(225, 246, 255, 0.36)');
+  gr.addColorStop(1.0, 'rgba(210, 240, 255, 0.0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// 3.5 Painterly Multi-Lobe Ghibli Cumulus Cloud Puff Texture (Zero Hard Sphere Seams!)
+function makeCloudPuffTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, 256, 256);
+  // Layer 7 soft overlapping billowy sub-puffs (brighter top, subtly cooler belly)
+  const puffs = [
+    [128, 118, 92, 'rgba(255,255,255,0.68)'],
+    [82,  134, 72, 'rgba(248,252,255,0.58)'],
+    [174, 134, 74, 'rgba(248,252,255,0.58)'],
+    [104, 96,  66, 'rgba(255,255,255,0.72)'],
+    [156, 102, 62, 'rgba(255,255,255,0.68)'],
+    [128, 152, 80, 'rgba(218,232,248,0.44)'], // Soft subtle ambient-occluded cloud belly!
+    [128, 128, 110, 'rgba(255,255,255,0.28)'],
+  ];
+  for (const [px, py, r, col] of puffs) {
+    const gr = g.createRadialGradient(px, py - r * 0.12, r * 0.06, px, py, r);
+    gr.addColorStop(0.0, col);
+    gr.addColorStop(0.55, col.replace(/[\d.]+\)$/, '0.26)'));
+    gr.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+    g.fillStyle = gr;
+    g.beginPath(); g.arc(px, py, r, 0, Math.PI * 2); g.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// 3.6 Wispy Curling Chimney Smoke Texture (Organic Feathered Vapor — Zero Round Balls!)
+function makeSmokeWispTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, 128, 128);
+  const wisps = [
+    [60, 62, 46, 0.42],
+    [76, 52, 34, 0.32],
+    [48, 72, 32, 0.30],
+    [66, 44, 28, 0.25],
+    [56, 56, 56, 0.16],
+  ];
+  for (const [wx, wy, wr, op] of wisps) {
+    const gr = g.createRadialGradient(wx, wy, 2, wx, wy, wr);
+    gr.addColorStop(0.0, `rgba(250, 252, 255, ${op})`);
+    gr.addColorStop(0.55, `rgba(235, 242, 250, ${op * 0.45})`);
+    gr.addColorStop(1.0, 'rgba(235, 242, 250, 0.0)');
+    g.fillStyle = gr;
+    g.beginPath(); g.arc(wx, wy, wr, 0, Math.PI * 2); g.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// 3.7 Stratified Limestone & Slate Cliff Rock Texture (Adds Rich Natural Stone Grain to Underside!)
+function makeCliffRockTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#D8D4CE';
+  g.fillRect(0, 0, 512, 512);
+  let s = 4201;
+  const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+  // Horizontal sedimentary rock strata bands & fissures
+  for (let y = 0; y < 512; y += 8) {
+    const shade = 195 + Math.floor(rnd() * 44);
+    g.fillStyle = `rgb(${shade}, ${shade - 4}, ${shade - 8})`;
+    g.fillRect(0, y, 512, 6 + rnd() * 5);
+    if (rnd() > 0.55) {
+      g.strokeStyle = 'rgba(42, 38, 44, 0.26)';
+      g.lineWidth = 1.5 + rnd() * 2;
+      g.beginPath(); g.moveTo(0, y);
+      for (let x = 32; x <= 512; x += 32) g.lineTo(x, y + (rnd() - 0.5) * 6);
+      g.stroke();
+    }
+  }
+  // Fine speckled stone grain
+  for (let i = 0; i < 1800; i++) {
+    g.fillStyle = rnd() > 0.5 ? 'rgba(255,255,250,0.14)' : 'rgba(30,28,36,0.16)';
+    g.fillRect(rnd() * 512, rnd() * 512, 2 + rnd() * 5, 2 + rnd() * 3);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const oakLeafTex    = makeLeafSprigTexture(['#2C7A3D', '#3E9648', '#5DB85E', '#8CD166']);
+const blossomTex    = makeLeafSprigTexture(['#F48FB1', '#F8BBD0', '#FCE4EC', '#FFCDD2']);
+const stoneWallTex  = makeStoneWallTexture();
+const roofTileTex   = makeRoofTexture();
+const mistTex       = makeMistTexture();
+const cloudPuffTex  = makeCloudPuffTexture();
+const smokeWispTex  = makeSmokeWispTexture();
+const cliffRockTex  = makeCliffRockTexture();
+
+// =====================================================================
+// 4. RENDERER, SCENE, CAMERA & SKY GRADIENT DOME
+// =====================================================================
+const container = document.getElementById('canvas-wrap');
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: 'high-performance',
+  preserveDrawingBuffer: true
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.06;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#7EC2F2');
+
+const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 240);
+camera.position.set(11.2, 5.4, 15.2);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 5.2;
+controls.maxDistance = 34.0;
+controls.target.set(0.0, -0.15, 0.0);
+controls.update();
+
+// Smooth Atmospheric Sky Dome (Interpolates Morning Azure -> Sunset Rose-Gold -> Starry Midnight!)
+const skyUniforms = {
+  uTop:    { value: new THREE.Color('#2E86DE') },
+  uMid:    { value: new THREE.Color('#8ED0F8') },
+  uBot:    { value: new THREE.Color('#E3F4FF') },
+  uSunDir: { value: new THREE.Vector3(0.55, 0.45, -0.68).normalize() },
+  uSunCol: { value: new THREE.Color('#FFF6D8') },
+  uNight:  { value: 0.0 }
+};
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(110, 48, 32),
+  new THREE.ShaderMaterial({
+    uniforms: skyUniforms,
+    side: THREE.BackSide,
+    depthWrite: false,
+    vertexShader: `
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uTop;
+      uniform vec3 uMid;
+      uniform vec3 uBot;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunCol;
+      uniform float uNight;
+      varying vec3 vDir;
+      void main() {
+        float h = clamp(vDir.y, -1.0, 1.0);
+        vec3 col = h >= 0.0 ? mix(uMid, uTop, pow(h, 0.62)) : mix(uMid, uBot, pow(-h, 0.55));
+        float sunAmt = max(0.0, dot(normalize(vDir), normalize(uSunDir)));
+        col += uSunCol * pow(sunAmt, 14.0) * (0.48 * (1.0 - uNight * 0.85));
+        col += uSunCol * pow(sunAmt, 160.0) * (0.85 * (1.0 - uNight * 0.9));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  })
+);
+scene.add(skyDome);
+
+// =====================================================================
+// 5. LIGHTING RIG (Daylight Ghibli Sun + Sunset Glow + Night Crystal Bioluminescence)
+// =====================================================================
+const hemiLight = new THREE.HemisphereLight('#DFF2FF', '#5A7B68', 0.95);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight('#FFF7E4', 2.05);
+sunLight.position.set(11.0, 16.0, 10.0);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 2;
+sunLight.shadow.camera.far = 45;
+sunLight.shadow.camera.left = -8;
+sunLight.shadow.camera.right = 8;
+sunLight.shadow.camera.top = 8;
+sunLight.shadow.camera.bottom = -8;
+sunLight.shadow.bias = -0.0005;
+sunLight.shadow.normalBias = 0.03;
+scene.add(sunLight);
+
+const rimLight = new THREE.DirectionalLight('#8CE2FF', 0.65);
+rimLight.position.set(-10.0, 4.0, -9.0);
+scene.add(rimLight);
+
+const crystalGlowLight = new THREE.PointLight('#22EEFF', 0.4, 9.5, 1.5);
+crystalGlowLight.position.set(0.0, -3.2, 0.6);
+scene.add(crystalGlowLight);
+
+// =====================================================================
+// 6. MAIN FLOATING ISLAND GEOMETRY (100% CONTINUOUS SCULPTED TERRAIN + STRATIFIED UNDERSIDE!)
+// =====================================================================
+const worldRoot = new THREE.Group();
+scene.add(worldRoot);
+
+const islandRoot = new THREE.Group();
+worldRoot.add(islandRoot);
+
+// Organic lobed outer boundary radius of the floating island
+function getEdgeRadius(ang) {
+  return 3.85
+    + 0.34 * Math.sin(ang * 2.0 + 0.4)
+    + 0.22 * Math.cos(ang * 3.0 - 0.8)
+    + 0.12 * Math.sin(ang * 5.0 + 1.2);
+}
+
+// Waterfall exit angle (front-right cliff lip facing hero camera!)
+const WF_ANG = 0.86; // radians (~49 deg, +X +Z quadrant)
+const WF_DX = Math.cos(WF_ANG), WF_DZ = Math.sin(WF_ANG);
+const WF_EDGE_R = getEdgeRadius(WF_ANG);
+const WATER_Y = 0.12;
+
+// Exact distance from point (x,z) to the curved spring-creek centerline (from lake (0.15,-0.2) -> cliff lip!)
+function creekDist(x, z) {
+  // Parametric creek path from t=0 (spring lake) to t=1.08 (past cliff lip)
+  let minD = 99.0;
+  for (let i = 0; i <= 14; i++) {
+    const t = (i / 14) * 1.06;
+    const cx = 0.10 + (WF_DX * WF_EDGE_R - 0.10) * t + Math.sin(t * Math.PI) * 0.24 * (-WF_DZ);
+    const cz = -0.15 + (WF_DZ * WF_EDGE_R + 0.15) * t + Math.sin(t * Math.PI) * 0.24 * (WF_DX);
+    const d = Math.hypot(x - cx, z - cz);
+    if (d < minD) minD = d;
+  }
+  return minD;
+}
+
+// Continuous Top Terrain Elevation Function (Shared by Mesh, Trees, Windmill, Cottage & Bridge!)
+function getTopHeight(x, z) {
+  const ang = Math.atan2(z, x);
+  const edgeR = getEdgeRadius(ang);
+  const r = Math.hypot(x, z);
+  const rn = Math.min(1.0, r / edgeR);
+
+  // Rolling emerald meadow base
+  let h = 0.26 + 0.10 * Math.sin(x * 0.75 + 0.3) * Math.cos(z * 0.72 - 0.2);
+
+  // Scenic Windmill Knoll (Northwest: x=-1.55, z=-1.10)
+  const dMill = Math.hypot(x + 1.55, z + 1.10);
+  h += 0.76 * Math.exp(-(dMill * dMill) / 3.2);
+
+  // Soft Eastern Meadow Mound (x=1.65, z=-1.40)
+  const dEast = Math.hypot(x - 1.65, z + 1.40);
+  h += 0.38 * Math.exp(-(dEast * dEast) / 2.6);
+
+  // Carve Spring Pond around (0.10, -0.15)
+  const dLake = Math.hypot(x - 0.10, z + 0.15);
+  const lakeCarve = Math.exp(-(dLake * dLake) / 1.15);
+  h = h * (1.0 - 0.85 * lakeCarve) + (-0.28) * (0.85 * lakeCarve);
+
+  // Carve Creek Channel smoothly all the way to the cliff lip!
+  const cd = creekDist(x, z);
+  const creekCarve = Math.exp(-(cd * cd) / 0.24);
+  h = h * (1.0 - 0.88 * creekCarve) + (-0.18) * (0.88 * creekCarve);
+
+  // Gentle natural bevel drop right at the grassy cliff edge (except at creek notch)
+  const edgeRoll = Math.pow(Math.max(0, rn - 0.82) / 0.18, 2.0) * 0.16 * (1.0 - creekCarve);
+  h -= edgeRoll;
+
+  return h;
+}
+
+// 6.1 Build Continuous Indexed Sculpted Top Meadow Cap (76 radial × 28 ring segments!)
+function buildIslandTopMesh() {
+  const segA = 80, segR = 26;
+  const positions = [], colors = [], indices = [];
+  const cGrass1 = new THREE.Color('#52A84B');
+  const cGrass2 = new THREE.Color('#74C458');
+  const cSand   = new THREE.Color('#D4C49B');
+  const cMoss   = new THREE.Color('#3F8740');
+  const tmpC    = new THREE.Color();
+
+  for (let ir = 0; ir <= segR; ir++) {
+    const rn = ir / segR;
+    for (let ia = 0; ia <= segA; ia++) {
+      const ang = (ia / segA) * Math.PI * 2;
+      const edgeR = getEdgeRadius(ang);
+      const r = rn * edgeR;
+      const x = Math.cos(ang) * r;
+      const z = Math.sin(ang) * r;
+      const y = getTopHeight(x, z);
+      positions.push(x, y, z);
+
+      // Natural vertex coloration: sandy riverbed -> sunlit emerald meadow -> mossy cliff rim
+      if (y < WATER_Y + 0.05) {
+        tmpC.copy(cSand).lerp(cMoss, Math.max(0, (y + 0.22) / 0.4));
+      } else {
+        const sunMix = Math.max(0, Math.min(1, (y - 0.20) * 1.15 + 0.2 * Math.sin(x * 1.5)));
+        tmpC.copy(cGrass1).lerp(cGrass2, sunMix);
+        if (rn > 0.88) tmpC.lerp(cMoss, (rn - 0.88) / 0.12 * 0.65);
+      }
+      colors.push(tmpC.r, tmpC.g, tmpC.b);
+    }
+  }
+  const stride = segA + 1;
+  for (let ir = 0; ir < segR; ir++) {
+    for (let ia = 0; ia < segA; ia++) {
+      const a = ir * stride + ia;
+      const b = (ir + 1) * stride + ia;
+      const c = (ir + 1) * stride + (ia + 1);
+      const d = ir * stride + (ia + 1);
+      // Upward-facing (+Y) counter-clockwise winding!
+      indices.push(a, d, b, b, d, c);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, metalness: 0.04 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  mesh.castShadow = true;
+  return mesh;
+}
+islandRoot.add(buildIslandTopMesh());
+
+// 6.2 Build Sculpted Stratified Underside Cliff & Tapering Bedrock Belly (With UV Stone Grain!)
+function buildIslandUndersideMesh() {
+  const segA = 80, segV = 30;
+  const positions = [], uvs = [], colors = [], indices = [];
+  const cRimMoss  = new THREE.Color('#4A7A42');
+  const cCliffTop = new THREE.Color('#9E866D');
+  const cRockMid  = new THREE.Color('#706C7A');
+  const cRockDeep = new THREE.Color('#3F4960');
+  const tmpC      = new THREE.Color();
+
+  for (let iv = 0; iv <= segV; iv++) {
+    const v = iv / segV;
+    const baseTaper = Math.pow(Math.max(0.0, 1.0 - v), 0.72) * (1.0 + 0.16 * Math.sin(v * Math.PI));
+    for (let ia = 0; ia <= segA; ia++) {
+      const ang = (ia / segA) * Math.PI * 2;
+      const edgeR = getEdgeRadius(ang);
+      const rimX = Math.cos(ang) * edgeR;
+      const rimZ = Math.sin(ang) * edgeR;
+      const rimY = getTopHeight(rimX, rimZ);
+
+      const env = Math.sin(v * Math.PI);
+      const strata = 0.11 * Math.sin(v * 24.0 + Math.cos(ang * 3.0)) * env;
+      const rib = (0.28 * Math.sin(ang * 5.0 + v * 2.5) + 0.18 * Math.cos(ang * 7.0 - v * 3.0) + 0.08 * Math.sin(ang * 11.0 + v * 6.0)) * env;
+      const r = Math.max(0.04, edgeR * baseTaper + strata + rib);
+
+      const swayX = Math.pow(v, 2.0) * (-0.32);
+      const swayZ = Math.pow(v, 2.0) * ( 0.18);
+      const x = Math.cos(ang) * r + swayX;
+      const z = Math.sin(ang) * r + swayZ;
+      const y = rimY - Math.pow(v, 1.15) * 4.95 - (v === 1.0 ? 0.15 : 0.0);
+      positions.push(x, y, z);
+      uvs.push(ia / segA, v);
+
+      if (v < 0.09) tmpC.copy(cRimMoss).lerp(cCliffTop, v / 0.09);
+      else if (v < 0.45) tmpC.copy(cCliffTop).lerp(cRockMid, (v - 0.09) / 0.36);
+      else tmpC.copy(cRockMid).lerp(cRockDeep, (v - 0.45) / 0.55);
+      const sShade = 0.90 + 0.12 * Math.sin(v * 26.0 + ang * 2.0);
+      tmpC.multiplyScalar(sShade);
+      colors.push(tmpC.r, tmpC.g, tmpC.b);
+    }
+  }
+  const stride = segA + 1;
+  for (let iv = 0; iv < segV; iv++) {
+    for (let ia = 0; ia < segA; ia++) {
+      const a = iv * stride + ia;
+      const b = (iv + 1) * stride + ia;
+      const c = (iv + 1) * stride + (ia + 1);
+      const d = iv * stride + (ia + 1);
+      indices.push(a, d, b, b, d, c);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ map: cliffRockTex, vertexColors: true, roughness: 0.90, metalness: 0.06 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+islandRoot.add(buildIslandUndersideMesh());
+
+// =====================================================================
+// 7. GLSL TURQUOISE SPRING LAKE, CREEK & TERRAIN-HUGGING SKY WATERFALL!
+// =====================================================================
+const waterUniforms = {
+  uTime:     { value: 0 },
+  uFlowSpd:  { value: 1.0 },
+  uNight:    { value: 0.0 },
+  uRipple:   { value: 0.0 },
+  uRipplePt: { value: new THREE.Vector2(0.10, -0.15) }
+};
+
+// 7.1 High-Detail Ghibli Spring Lake & Creek Water Shader (Depth-Based Shallow Fade + Shore Foam + FBM Caustics!)
+const waterMat = new THREE.ShaderMaterial({
+  uniforms: waterUniforms,
+  transparent: true,
+  depthWrite: false,
+  vertexShader: `
+    attribute float aDepth;
+    varying vec3 vWorld;
+    varying float vDepth;
+    void main() {
+      vDepth = aDepth;
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorld = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    uniform float uFlowSpd;
+    uniform float uNight;
+    uniform float uRipple;
+    uniform vec2 uRipplePt;
+    varying vec3 vWorld;
+    varying float vDepth;
+
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+    float vnoise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+        mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+        f.y
+      );
+    }
+    float fbm(vec2 p) {
+      float v = 0.0, a = 0.5;
+      for (int i = 0; i < 3; i++) { v += a * vnoise(p); p *= 2.07; a *= 0.5; }
+      return v;
+    }
+
+    void main() {
+      // Smoothly feather water edge right where water meets terrain bank (ZERO jagged polygon edge!)
+      if (vDepth < -0.025) discard;
+      float shoreMask = smoothstep(-0.02, 0.045, vDepth);
+
+      // Flow downstream toward waterfall direction (cos(0.86)=0.652, sin(0.86)=0.758)
+      vec2 flowDir = vec2(0.652, 0.758);
+      vec2 uv = vWorld.xz * 2.6 - flowDir * (uTime * 0.72 * uFlowSpd);
+
+      // Delicate cellular caustic network via dual-scrolling ridged FBM noise!
+      float n1 = fbm(uv * 1.45);
+      float n2 = fbm(uv * 2.35 + vec2(n1 * 1.1, -uTime * 0.35 * uFlowSpd));
+      float caust = pow(1.0 - abs(n2 * 2.0 - 1.0), 3.4);
+
+      // Fine sparkling sun-glint wavelets
+      float sparkleN = vnoise(vWorld.xz * 12.5 - flowDir * uTime * 2.2 * uFlowSpd + n1 * 2.4);
+      float sparkle = smoothstep(0.82, 0.98, sparkleN);
+
+      // Delicate animated white shoreline foam ring!
+      float foamWave = 0.5 + 0.5 * sin(uTime * 3.2 - vDepth * 26.0 + n1 * 4.5);
+      float shoreFoam = (1.0 - smoothstep(0.01, 0.11, vDepth)) * (0.45 + 0.55 * foamWave);
+
+      // Interactive click ripple ring
+      float rd = length(vWorld.xz - uRipplePt);
+      float ring = max(0.0, sin(rd * 18.0 - uTime * 11.0)) * exp(-rd * 1.5) * uRipple;
+
+      // Rich shallow-to-deep Ghibli water palette (clear jade-mint shallows -> luminous turquoise deep pond!)
+      float deepT = clamp(vDepth / 0.34, 0.0, 1.0);
+      vec3 cShallowDay = vec3(0.32, 0.86, 0.84);
+      vec3 cDeepDay    = vec3(0.06, 0.54, 0.76);
+      vec3 cShallowNgt = vec3(0.14, 0.78, 0.95);
+      vec3 cDeepNgt    = vec3(0.04, 0.34, 0.72);
+
+      vec3 base = mix(mix(cShallowDay, cDeepDay, deepT), mix(cShallowNgt, cDeepNgt, deepT), uNight);
+      vec3 col = base
+        + vec3(0.55, 0.94, 0.98) * caust * (0.42 + uNight * 0.25)
+        + vec3(0.95, 1.00, 1.00) * (sparkle * 0.72 + shoreFoam * 0.62 + ring * 0.75);
+
+      float alpha = shoreMask * mix(0.68, 0.91, deepT) + shoreFoam * 0.22;
+      gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.95));
+    }
+  `
+});
+
+// High-Resolution 84x84 Water Mesh Carrying Exact Per-Vertex Depth (Crisp Shoreline + High FPS!)
+function buildWaterSurfaceMesh() {
+  const seg = 84;
+  const positions = [], depths = [], indices = [];
+  const size = 4.2;
+  const validGrid = [];
+  for (let iz = 0; iz <= seg; iz++) {
+    validGrid[iz] = [];
+    for (let ix = 0; ix <= seg; ix++) {
+      const x = -size + (ix / seg) * size * 2;
+      const z = -size + (iz / seg) * size * 2;
+      const ang = Math.atan2(z, x);
+      const r = Math.hypot(x, z);
+      const edgeR = getEdgeRadius(ang);
+      const th = getTopHeight(x, z);
+      const depth = WATER_Y - th;
+      const inLake = Math.hypot(x - 0.10, z + 0.15) < 1.42;
+      const inCreek = creekDist(x, z) < 0.62;
+      // Stop horizontal creek cleanly at the exact cliff-edge spillway lip where the arched waterfall continues it!
+      const isWet = (r <= edgeR - 0.05) && (inLake || inCreek) && (depth > -0.05);
+      validGrid[iz][ix] = isWet;
+      positions.push(x, WATER_Y, z);
+      depths.push(isWet ? depth : -0.2);
+    }
+  }
+  const stride = seg + 1;
+  for (let iz = 0; iz < seg; iz++) {
+    for (let ix = 0; ix < seg; ix++) {
+      if (validGrid[iz][ix] || validGrid[iz + 1][ix] || validGrid[iz][ix + 1] || validGrid[iz + 1][ix + 1]) {
+        const a = iz * stride + ix;
+        const b = (iz + 1) * stride + ix;
+        const c = (iz + 1) * stride + (ix + 1);
+        const d = iz * stride + (ix + 1);
+        indices.push(a, b, d, b, c, d);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('aDepth', new THREE.Float32BufferAttribute(depths, 1));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, waterMat);
+  m.name = 'water-click';
+  return m;
+}
+const waterMesh = buildWaterSurfaceMesh();
+islandRoot.add(waterMesh);
+
+// 7.2 Unified Full-Width Cliff-Spillway Waterfall Shader (EXACT Same Turquoise-Jade Palette & FBM Caustics as Creek!)
+const wfMat = new THREE.ShaderMaterial({
+  uniforms: waterUniforms,
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  vertexShader: `
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    uniform float uFlowSpd;
+    uniform float uNight;
+    varying vec2 vUv;
+
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+    float vnoise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+        mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+        f.y
+      );
+    }
+    float fbm(vec2 p) {
+      float v = 0.0, a = 0.5;
+      for (int i = 0; i < 3; i++) { v += a * vnoise(p); p *= 2.07; a *= 0.5; }
+      return v;
+    }
+
+    void main() {
+      float flow = uTime * (1.85 * uFlowSpd);
+      // Gravity-stretched cellular FBM caustics matching the creek water's exact organic texture!
+      float stretchY = mix(2.8, 1.15, smoothstep(0.0, 0.35, vUv.y));
+      vec2 uv1 = vec2(vUv.x * 5.8, vUv.y * 6.5 * stretchY - flow);
+      float n1 = fbm(uv1);
+      float n2 = fbm(vec2(vUv.x * 9.5 + n1 * 0.85, vUv.y * 10.5 - flow * 1.45));
+      float caust = pow(1.0 - abs(n2 * 2.0 - 1.0), 3.0);
+
+      // Natural whitewater aeration: gentle shore-edge foam + foaming crest lip + cascading silky strands
+      float sideEdge = abs(vUv.x - 0.5) * 2.0; // 0 at center -> 1 at left/right bank
+      float bankFoam = smoothstep(0.68, 0.96, sideEdge) * (0.45 + 0.55 * n1);
+      float crestFoam = exp(-pow((vUv.y - 0.14) / 0.11, 2.0)) * (0.30 + 0.65 * n2);
+      float strandFoam = smoothstep(0.56, 0.92, fbm(vec2(vUv.x * 14.0, vUv.y * 4.5 - flow * 1.8))) * smoothstep(0.10, 0.45, vUv.y);
+      float foam = clamp(bankFoam * 0.55 + crestFoam * 0.62 + strandFoam * 0.48, 0.0, 1.0);
+
+      // EXACT same turquoise-jade water palette as spring lake & creek!
+      float centerDepth = 1.0 - pow(sideEdge, 1.8);
+      vec3 cShallowDay = vec3(0.32, 0.86, 0.84);
+      vec3 cDeepDay    = vec3(0.06, 0.54, 0.76);
+      vec3 cShallowNgt = vec3(0.14, 0.78, 0.95);
+      vec3 cDeepNgt    = vec3(0.04, 0.34, 0.72);
+
+      vec3 base = mix(mix(cShallowDay, cDeepDay, centerDepth), mix(cShallowNgt, cDeepNgt, centerDepth), uNight);
+      vec3 col = base
+        + vec3(0.55, 0.94, 0.98) * caust * (0.45 + uNight * 0.25)
+        + vec3(0.95, 1.00, 1.00) * foam * 0.72;
+      col *= (1.0 + uNight * 0.22);
+
+      // Seamless top entry fade (blends smoothly with creek surface, ZERO hard horizontal seam!), soft side & bottom mist fade!
+      float topFade    = smoothstep(0.0, 0.065, vUv.y);
+      float edgeFade   = smoothstep(0.0, 0.10, vUv.x) * (1.0 - smoothstep(0.90, 1.0, vUv.x));
+      float bottomFade = 1.0 - smoothstep(0.68, 1.0, vUv.y);
+      float alpha = topFade * edgeFade * bottomFade * (0.82 + 0.16 * foam);
+      gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.96));
+    }
+  `
+});
+
+function buildSkyWaterfallMesh() {
+  const segY = 38, segW = 16;
+  const positions = [], uvs = [], indices = [];
+  const tx = -WF_DZ, tz = WF_DX;
+  const lipX = WF_DX * WF_EDGE_R;
+  const lipZ = WF_DZ * WF_EDGE_R;
+
+  for (let iy = 0; iy <= segY; iy++) {
+    const v = iy / segY; // 0 = inside creek mouth (horizontal tangent!) -> 1 = dissolving into sky mist
+    let cx, cy, cz, halfW;
+    if (v < 0.18) {
+      // Smooth quarter-ellipse liquid pour arch starting tangent to horizontal creek at WATER_Y + 0.004!
+      const u = v / 0.18;
+      const theta = u * (Math.PI * 0.5); // 0 -> PI/2
+      cx = lipX + WF_DX * (-0.34 + Math.sin(theta) * 0.56);
+      cz = lipZ + WF_DZ * (-0.34 + Math.sin(theta) * 0.56);
+      cy = (WATER_Y + 0.004) - (1.0 - Math.cos(theta)) * 0.34;
+      // Full exact creek-mouth width right at the cliff rim (ZERO side water dead-ends!)
+      halfW = 0.56 - u * 0.05;
+    } else {
+      const u = (v - 0.18) / 0.82;
+      const outPush = 0.22 + Math.pow(u, 0.58) * 0.58;
+      cx = lipX + WF_DX * outPush;
+      cz = lipZ + WF_DZ * outPush;
+      cy = (WATER_Y - 0.336) - Math.pow(u, 1.24) * 5.45;
+      // Slight graceful gravity waist then misty spray flare
+      halfW = 0.51 - Math.sin(u * Math.PI * 0.65) * 0.05 + u * 0.16;
+    }
+    for (let iw = 0; iw <= segW; iw++) {
+      const u = iw / segW;
+      const off = (u - 0.5) * 2.0 * halfW;
+      // Subtle convex arch across waterfall face (flat at v=0 so it merges invisibly into flat creek!)
+      const bulge = Math.cos((u - 0.5) * Math.PI) * 0.08 * Math.min(1, v / 0.18);
+      positions.push(cx + tx * off + WF_DX * bulge, cy, cz + tz * off + WF_DZ * bulge);
+      uvs.push(u, v);
+    }
+  }
+  const stride = segW + 1;
+  for (let iy = 0; iy < segY; iy++) {
+    for (let iw = 0; iw < segW; iw++) {
+      const a = iy * stride + iw;
+      const b = (iy + 1) * stride + iw;
+      const c = (iy + 1) * stride + (iw + 1);
+      const d = iy * stride + (iw + 1);
+      indices.push(a, b, d, b, c, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return new THREE.Mesh(geo, wfMat);
+}
+islandRoot.add(buildSkyWaterfallMesh());
+
+// Sculpted Mossy Cliffside Spillway Rocks Framing Left & Right Edges of the Waterfall Lip!
+const spillwayRockMat = new THREE.MeshStandardMaterial({ color: '#6E7478', roughness: 0.88 });
+{
+  const lipX = WF_DX * (WF_EDGE_R - 0.06), lipZ = WF_DZ * (WF_EDGE_R - 0.06);
+  const tx = -WF_DZ, tz = WF_DX;
+  [[-0.64, 0.28], [0.64, 0.30], [-0.82, 0.19], [0.80, 0.21]].forEach(([side, br], ri) => {
+    const rx = lipX + tx * side - WF_DX * (ri >= 2 ? 0.26 : 0.04);
+    const rz = lipZ + tz * side - WF_DZ * (ri >= 2 ? 0.26 : 0.04);
+    const bg = new THREE.SphereGeometry(br, 14, 10);
+    bg.scale(1.2, 0.68, 1.05);
+    const rm = new THREE.Mesh(bg, spillwayRockMat);
+    rm.position.set(rx, getTopHeight(rx, rz) + br * 0.22, rz);
+    rm.castShadow = true; rm.receiveShadow = true;
+    islandRoot.add(rm);
+  });
+}
+
+// Dreamy Soft Radial-Gradient Mist Sprites along the Waterfall Plunge (Optimized 20 Sprites for High FPS!)
+const mistParticles = [];
+for (let i = 0; i < 20; i++) {
+  const sMat = new THREE.SpriteMaterial({
+    map: mistTex, color: '#F0FAFF', transparent: true, opacity: 0.42, depthWrite: false
+  });
+  const sp = new THREE.Sprite(sMat);
+  islandRoot.add(sp);
+  mistParticles.push({
+    mesh: sp,
+    t: Math.random(),
+    side: (Math.random() - 0.5) * 0.75,
+    spd: 0.36 + Math.random() * 0.28,
+    sc: 0.65 + Math.random() * 1.15
+  });
+}
+
+// =====================================================================
+// 8. PROPERLY SOCKETED GLOWING MANA CRYSTAL CLUSTERS & HANGING VINES!
+// =====================================================================
+const crystalMat = new THREE.MeshStandardMaterial({
+  color: '#38E8FF',
+  emissive: '#18D8FF',
+  emissiveIntensity: 0.42,
+  roughness: 0.14,
+  metalness: 0.25,
+  transparent: true,
+  opacity: 0.92
+});
+const crystalMat2 = new THREE.MeshStandardMaterial({
+  color: '#C07BFF',
+  emissive: '#A848FF',
+  emissiveIntensity: 0.40,
+  roughness: 0.16,
+  metalness: 0.25,
+  transparent: true,
+  opacity: 0.92
+});
+
+const crystalGroup = new THREE.Group();
+islandRoot.add(crystalGroup);
+// 10 Rich Multi-Shard Mineral Crystal Clusters (Main Spire + 2 Flanking Shards Socketed in Rock!)
+for (let i = 0; i < 10; i++) {
+  const ang = (i / 10) * Math.PI * 2 + 0.24;
+  const tier = i % 2;
+  const vApprox = 0.72 - tier * 0.24;
+  const edgeR = getEdgeRadius(ang);
+  const rockR = edgeR * Math.pow(1.0 - vApprox, 0.72) * 0.94;
+  const y = -Math.pow(vApprox, 1.15) * 4.55;
+  const cluster = new THREE.Group();
+  cluster.position.set(Math.cos(ang) * rockR, y, Math.sin(ang) * rockR);
+  const outDir = new THREE.Vector3(Math.cos(ang), -0.58, Math.sin(ang)).normalize();
+  cluster.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), outDir);
+
+  const mat = i % 3 === 0 ? crystalMat2 : crystalMat;
+  // Build 3-shard natural mineral cluster (tall central prism + 2 angled side crystals!)
+  const shards = [
+    [0, 0, 0.19, 1.28, 0, 0],
+    [0.16, 0.07, 0.12, 0.86, 0.28, -0.18],
+    [-0.14, -0.06, 0.11, 0.76, -0.24, 0.26],
+  ];
+  shards.forEach(([ox, oz, rad, h, rx, rz]) => {
+    const cGeo = new THREE.CylinderGeometry(0.012, rad, h, 6);
+    cGeo.translate(0, h * 0.44, 0);
+    const cm = new THREE.Mesh(cGeo, mat);
+    cm.position.set(ox, 0, oz);
+    cm.rotation.set(rx, 0, rz);
+    cluster.add(cm);
+  });
+  crystalGroup.add(cluster);
+}
+
+// 22 Lush Organic Hanging Vines with Real Pointed Teardrop Leaf Blades!
+const vineMat = new THREE.MeshStandardMaterial({ color: '#2B7238', roughness: 0.78 });
+const vineLeafMat = new THREE.MeshStandardMaterial({ color: '#56B854', roughness: 0.66, side: THREE.DoubleSide });
+const hangingVines = [];
+const teardropLeafShape = new THREE.Shape();
+teardropLeafShape.moveTo(0, 0);
+teardropLeafShape.quadraticCurveTo(0.065, 0.06, 0, 0.18);
+teardropLeafShape.quadraticCurveTo(-0.065, 0.06, 0, 0);
+const smallLeafGeo = new THREE.ShapeGeometry(teardropLeafShape, 8);
+
+for (let i = 0; i < 22; i++) {
+  const ang = (i / 22) * Math.PI * 2 + 0.12;
+  if (Math.abs(ang - WF_ANG) < 0.28) continue;
+  const er = getEdgeRadius(ang) * 0.985;
+  const vx = Math.cos(ang) * er, vz = Math.sin(ang) * er;
+  const vy = getTopHeight(vx, vz) - 0.04;
+  const len = 1.25 + (i % 5) * 0.46;
+
+  const vg = new THREE.Group();
+  vg.position.set(vx, vy, vz);
+  const vCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.02, 0),
+    new THREE.Vector3(Math.cos(ang) * 0.14, -len * 0.32, Math.sin(ang) * 0.14),
+    new THREE.Vector3(Math.cos(ang) * 0.05 + Math.sin(i) * 0.06, -len * 0.68, Math.sin(ang) * 0.05),
+    new THREE.Vector3(Math.cos(ang) * 0.09, -len, Math.sin(ang) * 0.09),
+  ]);
+  vg.add(new THREE.Mesh(new THREE.TubeGeometry(vCurve, 16, 0.022, 6, false), vineMat));
+  // Paired alternating teardrop leaves cascading densely along each vine!
+  for (let k = 1; k <= 10; k++) {
+    const pt = vCurve.getPointAt(k / 10.6);
+    [-1, 1].forEach(side => {
+      const lf = new THREE.Mesh(smallLeafGeo, vineLeafMat);
+      lf.position.copy(pt);
+      lf.rotation.set(0.55 * side, ang + k * 0.85, side * 0.75);
+      const sc = 0.75 + (1.0 - k / 12) * 0.45;
+      lf.scale.setScalar(sc);
+      vg.add(lf);
+    });
+  }
+  islandRoot.add(vg);
+  hangingVines.push({ group: vg, phase: i * 0.7, ang });
+}
+
+// =====================================================================
+// 9. SKY WINDMILL TOWER, COZY STONE COTTAGE, ARCHED BRIDGE & BOTANICAL TREES!
+// =====================================================================
+const winGlowMat = new THREE.MeshStandardMaterial({
+  color: '#FFE599', emissive: '#FFB834', emissiveIntensity: 0.22, roughness: 0.3
+});
+const woodMat = new THREE.MeshStandardMaterial({ color: '#7D5033', roughness: 0.78 });
+const sailMat = new THREE.MeshStandardMaterial({ color: '#F8F2E4', roughness: 0.82, side: THREE.DoubleSide });
+const roofMat = new THREE.MeshStandardMaterial({ map: roofTileTex, roughness: 0.72 });
+const stoneMat = new THREE.MeshStandardMaterial({ map: stoneWallTex, roughness: 0.80 });
+const bronzeMat = new THREE.MeshStandardMaterial({ color: '#C89B4B', roughness: 0.28, metalness: 0.82 });
+
+// 9.1 Iconic Rotating Sky Windmill Tower on Northwest Knoll (-1.55, y, -1.10)
+const windmillGroup = new THREE.Group();
+const millY = getTopHeight(-1.55, -1.10);
+windmillGroup.position.set(-1.55, millY - 0.08, -1.10);
+windmillGroup.rotation.y = 0.58; // Faces cleanly toward hero camera!
+islandRoot.add(windmillGroup);
+
+// Smooth tapered plastered stone tower (LatheGeometry, 36 segs)
+const towerPts = [
+  new THREE.Vector2(0.72, 0.0),
+  new THREE.Vector2(0.68, 0.35),
+  new THREE.Vector2(0.58, 1.35),
+  new THREE.Vector2(0.52, 2.05),
+  new THREE.Vector2(0.58, 2.12),
+];
+const towerMesh = new THREE.Mesh(new THREE.LatheGeometry(towerPts, 36), stoneMat);
+towerMesh.castShadow = true; towerMesh.receiveShadow = true;
+towerMesh.name = 'building-click';
+windmillGroup.add(towerMesh);
+
+// Conical terracotta roof + bronze spire finial
+const millRoof = new THREE.Mesh(new THREE.ConeGeometry(0.68, 0.92, 36), roofMat);
+millRoof.position.y = 2.56;
+millRoof.castShadow = true;
+windmillGroup.add(millRoof);
+const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.03, 0.42, 10), bronzeMat);
+spire.position.y = 3.16;
+windmillGroup.add(spire);
+const spireBall = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), bronzeMat);
+spireBall.position.y = 3.36;
+windmillGroup.add(spireBall);
+
+// Wrap-Around Timber Observation Balcony & Railings on Windmill Tower!
+const balcDeck = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.76, 0.08, 32), woodMat);
+balcDeck.position.y = 0.88;
+balcDeck.castShadow = true;
+windmillGroup.add(balcDeck);
+const balcRail = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.024, 8, 36), woodMat);
+balcRail.rotation.x = Math.PI / 2;
+balcRail.position.y = 1.12;
+windmillGroup.add(balcRail);
+for (let p = 0; p < 12; p++) {
+  const pa = (p / 12) * Math.PI * 2;
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.24, 6), woodMat);
+  post.position.set(Math.cos(pa) * 0.82, 1.00, Math.sin(pa) * 0.82);
+  windmillGroup.add(post);
+}
+
+// Warm Framed Arched Windows & Framed Wooden Door on Windmill
+for (let i = 0; i < 3; i++) {
+  const a = i * (Math.PI * 0.65) - 0.6;
+  const wg = new THREE.Group();
+  wg.position.set(Math.sin(a) * 0.56, 1.32 + (i % 2) * 0.30, Math.cos(a) * 0.56);
+  wg.rotation.y = a;
+  wg.add(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.32, 0.05), woodMat));
+  const pane = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.065), winGlowMat);
+  wg.add(pane);
+  wg.add(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.022, 0.075), woodMat));
+  wg.add(new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.28, 0.075), woodMat));
+  windmillGroup.add(wg);
+}
+const millDoorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.52, 0.08), woodMat);
+millDoorFrame.position.set(0.0, 0.26, 0.66);
+windmillGroup.add(millDoorFrame);
+const millDoor = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.46, 0.095), new THREE.MeshStandardMaterial({ color: '#5A3620', roughness: 0.82 }));
+millDoor.position.set(0.0, 0.24, 0.67);
+windmillGroup.add(millDoor);
+
+// 4-Blade Sculpted Wooden Lattice & Linen Canvas Windmill Rotor (Generous Forward Axle Clearance!)
+const millRotor = new THREE.Group();
+millRotor.position.set(0, 1.92, 0.80);
+windmillGroup.add(millRotor);
+const rotorHub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.42, 18), woodMat);
+rotorHub.rotation.x = Math.PI / 2;
+rotorHub.position.z = -0.14;
+millRotor.add(rotorHub);
+const hubCap = new THREE.Mesh(new THREE.SphereGeometry(0.10, 14, 10), bronzeMat);
+hubCap.position.z = 0.10;
+millRotor.add(hubCap);
+
+for (let i = 0; i < 4; i++) {
+  const armG = new THREE.Group();
+  armG.rotation.z = (i / 4) * Math.PI * 2;
+  const spar = new THREE.Mesh(new THREE.BoxGeometry(0.055, 1.48, 0.055), woodMat);
+  spar.position.y = 0.76;
+  spar.castShadow = true;
+  armG.add(spar);
+  // Taut cream linen sail panel pitched slightly into the wind
+  const sail = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 1.12), sailMat);
+  sail.position.set(0.19, 0.90, 0.02);
+  sail.rotation.y = 0.20;
+  sail.castShadow = true;
+  armG.add(sail);
+  // Cross wooden ribs on sail frame
+  for (let r = 0; r < 5; r++) {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.024, 0.024), woodMat);
+    rib.position.set(0.18, 0.40 + r * 0.25, 0.02);
+    rib.rotation.y = 0.20;
+    armG.add(rib);
+  }
+  millRotor.add(armG);
+}
+
+// 9.2 Cozy Cliffside Stone Cottage + Chimney Smoke (-1.35, y, +1.35)
+const cottageG = new THREE.Group();
+const cotY = getTopHeight(-1.35, 1.35);
+cottageG.position.set(-1.35, cotY - 0.06, 1.35);
+cottageG.rotation.y = 0.72;
+islandRoot.add(cottageG);
+
+const cotBody = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.76, 0.86), stoneMat);
+cotBody.position.y = 0.38;
+cotBody.castShadow = true; cotBody.receiveShadow = true;
+cotBody.name = 'building-click';
+cottageG.add(cotBody);
+
+// Pitched gable terracotta roof
+const gableShape = new THREE.Shape();
+gableShape.moveTo(-0.68, 0); gableShape.lineTo(0, 0.56); gableShape.lineTo(0.68, 0); gableShape.closePath();
+const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 1.02, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2 });
+gableGeo.translate(0, 0, -0.51);
+const cotRoof = new THREE.Mesh(gableGeo, roofMat);
+cotRoof.position.y = 0.74;
+cotRoof.castShadow = true;
+cottageG.add(cotRoof);
+
+// Half-Timber European Cottage Framing (Corner Beams + Horizontal Timber Band + Porch Overhang & Lantern!)
+[[-0.56, 0.38, 0.43], [0.56, 0.38, 0.43], [-0.56, 0.38, -0.43], [0.56, 0.38, -0.43]].forEach(([bx, by, bz]) => {
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.78, 0.065), woodMat);
+  beam.position.set(bx, by, bz);
+  cottageG.add(beam);
+});
+const midTimber = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.055, 0.90), woodMat);
+midTimber.position.y = 0.72;
+cottageG.add(midTimber);
+
+// Framed Warm Glowing Cottage Windows with Mullion Crossbars + Cozy Porch Roof & Hanging Lantern!
+[[-0.31, 0.42, 0.44], [0.31, 0.42, 0.44]].forEach(([wx, wy, wz]) => {
+  const wf = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 0.045), woodMat);
+  wf.position.set(wx, wy, wz);
+  cottageG.add(wf);
+  const w = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.20, 0.058), winGlowMat);
+  w.position.set(wx, wy, wz);
+  cottageG.add(w);
+  const mh = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.02, 0.066), woodMat);
+  mh.position.set(wx, wy, wz);
+  cottageG.add(mh);
+  const mv = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.22, 0.066), woodMat);
+  mv.position.set(wx, wy, wz);
+  cottageG.add(mv);
+});
+const cotDoor = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.40, 0.055), new THREE.MeshStandardMaterial({ color: '#5A3620', roughness: 0.84 }));
+cotDoor.position.set(0.0, 0.20, 0.44);
+cottageG.add(cotDoor);
+const porchRoof = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.045, 0.26), roofMat);
+porchRoof.position.set(0.0, 0.46, 0.54);
+porchRoof.rotation.x = 0.26;
+cottageG.add(porchRoof);
+const porchLantern = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), winGlowMat);
+porchLantern.position.set(0.16, 0.36, 0.56);
+cottageG.add(porchLantern);
+
+// Stone Chimney with Cap + 18 Wispy Curling Vapor Smoke Sprites (Zero Round Balls!)
+const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.54, 0.19), stoneMat);
+chimney.position.set(-0.34, 1.06, -0.18);
+cottageG.add(chimney);
+const chimCap = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.05, 0.25), woodMat);
+chimCap.position.set(-0.34, 1.34, -0.18);
+cottageG.add(chimCap);
+
+const smokePuffs = [];
+for (let i = 0; i < 12; i++) {
+  const sMat = new THREE.SpriteMaterial({
+    map: smokeWispTex, color: '#F6FAFF', transparent: true, opacity: 0.0, depthWrite: false
+  });
+  const sm = new THREE.Sprite(sMat);
+  cottageG.add(sm);
+  smokePuffs.push({ mesh: sm, t: i / 12, rot0: i * 0.9, drift: (i % 3 - 1) * 0.08 });
+}
+
+// 9.3 Arched Wooden Footbridge with Vertical Baluster Posts + Miniature Moored Rowboat on Spring Lake!
+const bridgeG = new THREE.Group();
+bridgeG.position.set(1.06, WATER_Y + 0.04, 1.18);
+bridgeG.rotation.y = -WF_ANG + Math.PI / 2;
+islandRoot.add(bridgeG);
+for (let i = 0; i < 11; i++) {
+  const u = (i / 10) - 0.5;
+  const plank = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.045, 0.105), woodMat);
+  plank.position.set(0, Math.cos(u * Math.PI) * 0.22, u * 1.18);
+  plank.rotation.x = Math.sin(u * Math.PI) * 0.45;
+  plank.castShadow = true;
+  bridgeG.add(plank);
+}
+[-0.22, 0.22].forEach(rx => {
+  const railCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(rx, 0.24, -0.58),
+    new THREE.Vector3(rx, 0.48,  0.0),
+    new THREE.Vector3(rx, 0.24,  0.58),
+  ]);
+  bridgeG.add(new THREE.Mesh(new THREE.TubeGeometry(railCurve, 16, 0.022, 6, false), woodMat));
+  // Vertical timber baluster posts along the curved handrail
+  [-0.54, -0.27, 0.0, 0.27, 0.54].forEach(pz => {
+    const u = pz / 1.18;
+    const deckY = Math.cos(u * Math.PI) * 0.22;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 0.26, 6), woodMat);
+    post.position.set(rx, deckY + 0.13, pz);
+    bridgeG.add(post);
+  });
+});
+
+// Miniature Sculpted Solid-Deck Wooden Rowboat (Sits Cleanly ON the Water — ZERO Water Clipping Inside Hull!)
+const boatG = new THREE.Group();
+boatG.position.set(0.06, WATER_Y + 0.015, -0.22);
+boatG.rotation.y = 0.72;
+islandRoot.add(boatG);
+
+// Smooth pointed canoe/rowboat hull shape extruded cleanly with solid wooden floorboard strictly ABOVE WATER_Y!
+const boatShape = new THREE.Shape();
+boatShape.moveTo(0, 0.44);
+boatShape.quadraticCurveTo(0.22, 0.22, 0.20, 0.0);
+boatShape.quadraticCurveTo(0.20, -0.26, 0.0, -0.42);
+boatShape.quadraticCurveTo(-0.20, -0.26, -0.20, 0.0);
+boatShape.quadraticCurveTo(-0.22, 0.22, 0, 0.44);
+
+// Solid raised deck base (y = +0.01 .. +0.065 -> 100% above water plane, zero cyan water bleeding inside!)
+const boatBaseGeo = new THREE.ExtrudeGeometry(boatShape, { depth: 0.055, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.016, bevelSegments: 3 });
+boatBaseGeo.rotateX(-Math.PI / 2);
+const boatMat = new THREE.MeshStandardMaterial({ color: '#9C623B', roughness: 0.74 });
+const boatDeckMat = new THREE.MeshStandardMaterial({ color: '#C89666', roughness: 0.80 });
+const boatBase = new THREE.Mesh(boatBaseGeo, boatMat);
+boatBase.position.y = 0.012;
+boatBase.castShadow = true;
+boatG.add(boatBase);
+
+// Raised sculpted wooden gunwale rim around the boat edge (hollow rim ABOVE solid floorboards!)
+const rimShape = boatShape.clone();
+const rimHole = new THREE.Path();
+rimHole.moveTo(0, 0.35);
+rimHole.quadraticCurveTo(0.15, 0.16, 0.14, 0.0);
+rimHole.quadraticCurveTo(0.14, -0.20, 0, -0.33);
+rimHole.quadraticCurveTo(-0.14, -0.20, -0.14, 0.0);
+rimHole.quadraticCurveTo(-0.15, 0.16, 0, 0.35);
+rimShape.holes.push(rimHole);
+const gunwaleGeo = new THREE.ExtrudeGeometry(rimShape, { depth: 0.085, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.010, bevelSegments: 2 });
+gunwaleGeo.rotateX(-Math.PI / 2);
+const gunwale = new THREE.Mesh(gunwaleGeo, boatMat);
+gunwale.position.y = 0.065;
+gunwale.castShadow = true;
+boatG.add(gunwale);
+
+// Inner pale-oak floorboard inlay + two wooden thwart benches + pair of wooden oars + tiny brass bow lantern!
+const floorShape = new THREE.Shape(rimHole.getPoints(24));
+const floorInlay = new THREE.Mesh(new THREE.ShapeGeometry(floorShape, 18), boatDeckMat);
+floorInlay.rotation.x = -Math.PI / 2;
+floorInlay.position.y = 0.078;
+boatG.add(floorInlay);
+[-0.12, 0.10].forEach(sz => {
+  const bench = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.022, 0.09), woodMat);
+  bench.position.set(0, 0.125, sz);
+  boatG.add(bench);
+});
+[-1, 1].forEach(side => {
+  const oar = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.012, 0.52, 6), woodMat);
+  oar.position.set(side * 0.13, 0.155, -0.02);
+  oar.rotation.set(Math.PI / 2 - 0.08, 0, side * 0.16);
+  boatG.add(oar);
+});
+const bowLantern = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), winGlowMat);
+bowLantern.position.set(0, 0.185, 0.37);
+boatG.add(bowLantern);
+
+// Stepping Stones Pathway (Cottage -> Windmill -> Footbridge) & Colorful Meadow Wildflowers!
+const stepStoneMat = new THREE.MeshStandardMaterial({ color: '#B8B0A0', roughness: 0.88 });
+[[-0.85, 0.95], [-0.48, 0.82], [-0.15, 0.78], [0.22, 0.85], [-1.18, 0.45], [-1.32, 0.05]].forEach(([sx, sz]) => {
+  const st = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.04, 12), stepStoneMat);
+  st.position.set(sx, getTopHeight(sx, sz) + 0.015, sz);
+  st.scale.set(1.2, 1, 0.85);
+  islandRoot.add(st);
+});
+const flowerCols = ['#FFE156', '#FFFFFF', '#7DD3FC', '#F9A8D4'];
+const flowerGeo = new THREE.CircleGeometry(0.045, 7);
+for (let i = 0; i < 42; i++) {
+  const fa = (i * 2.399) % (Math.PI * 2);
+  const fr = 1.45 + ((i * 37) % 100) / 100 * 1.95;
+  const fx = Math.cos(fa) * fr, fz = Math.sin(fa) * fr;
+  const fy = getTopHeight(fx, fz);
+  if (fy < WATER_Y + 0.12) continue;
+  const fl = new THREE.Mesh(flowerGeo, new THREE.MeshBasicMaterial({ color: flowerCols[i % 4], side: THREE.DoubleSide }));
+  fl.position.set(fx, fy + 0.035, fz);
+  fl.rotation.x = -Math.PI / 2 + (i % 3 - 1) * 0.25;
+  islandRoot.add(fl);
+}
+
+// 9.4 Botanical Multi-Branch Trees (Curved Branching Trunks + Alpha-Cutout Leaf/Blossom Sprigs — ZERO Blobby Balls!)
+const barkMat = new THREE.MeshStandardMaterial({ color: '#61422E', roughness: 0.88 });
+const oakFoliageMat = new THREE.MeshStandardMaterial({
+  map: oakLeafTex, alphaTest: 0.36, side: THREE.DoubleSide, roughness: 0.72
+});
+const blossomFoliageMat = new THREE.MeshStandardMaterial({
+  map: blossomTex, alphaTest: 0.36, side: THREE.DoubleSide, roughness: 0.68
+});
+
+function createBotanicalTree(x, z, scale = 1.0, isBlossom = false, seed = 1) {
+  const tg = new THREE.Group();
+  const y0 = getTopHeight(x, z);
+  tg.position.set(x, y0 - 0.06, z);
+
+  // Curved organic main trunk
+  const tCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0.08 * Math.sin(seed), 0.48 * scale, 0.06 * Math.cos(seed)),
+    new THREE.Vector3(-0.04 * Math.cos(seed), 1.02 * scale, 0.05 * Math.sin(seed)),
+  ]);
+  const trunk = new THREE.Mesh(new THREE.TubeGeometry(tCurve, 10, 0.11 * scale, 8, false), barkMat);
+  trunk.castShadow = true;
+  tg.add(trunk);
+
+  // 4 organic spreading boughs + rich layered crossed botanical sprig clusters
+  const mat = isBlossom ? blossomFoliageMat : oakFoliageMat;
+  const sprigGeo = new THREE.PlaneGeometry(0.76 * scale, 0.76 * scale);
+
+  for (let b = 0; b < 5; b++) {
+    const ba = (b / 5) * Math.PI * 2 + seed * 0.7;
+    const br = (0.36 + (b % 2) * 0.16) * scale;
+    const by = (0.98 + (b % 3) * 0.16) * scale;
+    const bCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.62 * scale, 0),
+      new THREE.Vector3(Math.cos(ba) * br * 0.55, by * 0.86, Math.sin(ba) * br * 0.55),
+      new THREE.Vector3(Math.cos(ba) * br, by, Math.sin(ba) * br),
+    ]);
+    tg.add(new THREE.Mesh(new THREE.TubeGeometry(bCurve, 6, 0.045 * scale, 6, false), barkMat));
+
+    // 4 crossed foliage cards per bough tip for lush 360-degree leafy volume!
+    for (let k = 0; k < 4; k++) {
+      const card = new THREE.Mesh(sprigGeo, mat);
+      card.position.set(
+        Math.cos(ba) * br + Math.cos(k * 1.6) * 0.14 * scale,
+        by + 0.12 * scale + (k % 2) * 0.12 * scale,
+        Math.sin(ba) * br + Math.sin(k * 1.6) * 0.14 * scale
+      );
+      card.rotation.set((k - 1.5) * 0.35, ba + k * 0.85, (k % 2 - 0.5) * 0.3);
+      card.castShadow = true;
+      tg.add(card);
+    }
+  }
+  // Crown apex leaf cluster
+  for (let k = 0; k < 4; k++) {
+    const topC = new THREE.Mesh(sprigGeo, mat);
+    topC.position.set(0, 1.38 * scale, 0);
+    topC.rotation.set(0.25, k * (Math.PI / 4), 0.15);
+    tg.add(topC);
+  }
+  return tg;
+}
+
+// Place 6 scenic trees thoughtfully framing the windmill, cottage & spring lake (unobstructed cottage front!)
+[
+  [ 1.75, -1.35, 1.12, false, 1],
+  [ 2.45, -0.55, 0.92, true,  2],
+  [ 0.55, -2.25, 1.02, false, 3],
+  [-2.65,  0.10, 0.98, true,  4],
+  [-2.25,  1.85, 0.86, false, 5],
+  [ 1.35, -2.35, 0.85, false, 6],
+].forEach(([tx, tz, sc, bl, sd]) => islandRoot.add(createBotanicalTree(tx, tz, sc, bl, sd)));
+
+// Mossy Meadow Boulders along the Creek & Knoll
+const boulderMat = new THREE.MeshStandardMaterial({ color: '#7A7D82', roughness: 0.86 });
+[[-0.65, -0.85, 0.24], [0.95, -0.55, 0.20], [1.95, 1.65, 0.28], [-0.45, 1.85, 0.22], [2.42, 0.72, 0.22]].forEach(([bx, bz, br]) => {
+  const bGeo = new THREE.SphereGeometry(br, 16, 12);
+  bGeo.scale(1.25, 0.72, 1.05);
+  const bm = new THREE.Mesh(bGeo, boulderMat);
+  bm.position.set(bx, getTopHeight(bx, bz) + br * 0.25, bz);
+  bm.castShadow = true; bm.receiveShadow = true;
+  islandRoot.add(bm);
+});
+
+// =====================================================================
+// 10. 5 HAND-SCULPTED CRAGGY SATELLITE FLOATING ISLETS (ZERO SPINNING-TOP CONES!)
+// =====================================================================
+const satRocks = [];
+const satSpecs = [
+  { orbitR: 5.75, ang: 0.22,  y:  0.55, sc: 0.85, kind: 'sakura'  },
+  { orbitR: 6.35, ang: 1.88,  y: -0.95, sc: 0.72, kind: 'obelisk' },
+  { orbitR: 5.55, ang: 3.12,  y:  1.10, sc: 0.76, kind: 'oak'     },
+  { orbitR: 6.45, ang: 4.38,  y: -1.35, sc: 0.78, kind: 'crystal' },
+  { orbitR: 5.95, ang: 5.42,  y:  0.18, sc: 0.66, kind: 'obelisk' },
+];
+
+// Helper: Sculpted Asymmetric Organic Craggy Floating Rock Islet (Seamless Grass Cap + Stratified Crag Belly!)
+function buildCraggyIsletMesh(scale, seed, tagName) {
+  const g = new THREE.Group();
+  const segA = 32, segV = 18;
+  const positions = [], uvs = [], colors = [], indices = [];
+  const cTop  = new THREE.Color('#5BB44E');
+  const cRim  = new THREE.Color('#478A40');
+  const cRock = new THREE.Color('#827264');
+  const cDeep = new THREE.Color('#3D465C');
+  const tmp   = new THREE.Color();
+
+  const isletEdge = a => scale * (0.92 + 0.16 * Math.sin(a * 2 + seed) + 0.11 * Math.cos(a * 3 - seed * 1.7) + 0.06 * Math.sin(a * 5 + seed));
+
+  for (let iv = 0; iv <= segV; iv++) {
+    const v = iv / segV; // 0 = center top meadow -> 0.35 = grassy rim -> 1.0 = craggy tapering bottom tip!
+    for (let ia = 0; ia <= segA; ia++) {
+      const a = (ia / segA) * Math.PI * 2;
+      const er = isletEdge(a);
+      let x, y, z;
+      if (v <= 0.35) {
+        const rn = v / 0.35;
+        const r = rn * er;
+        x = Math.cos(a) * r;
+        z = Math.sin(a) * r;
+        y = scale * (0.20 * (1.0 - rn * rn) + 0.04 * Math.sin(x * 4 + seed));
+        tmp.copy(cTop).lerp(cRim, Math.pow(rn, 2.0) * 0.65);
+      } else {
+        const u = (v - 0.35) / 0.65; // 0..1 down the craggy cliff
+        const env = Math.sin(u * Math.PI);
+        const taper = Math.pow(Math.max(0.0, 1.0 - u), 0.74) * (1.0 + 0.14 * env);
+        const crag = (0.14 * Math.sin(a * 4 + u * 5 + seed) + 0.09 * Math.cos(a * 6 - u * 4)) * scale * env;
+        const r = Math.max(0.02, er * taper + crag);
+        const swayX = Math.pow(u, 1.8) * 0.18 * scale * Math.cos(seed);
+        const swayZ = Math.pow(u, 1.8) * 0.18 * scale * Math.sin(seed);
+        x = Math.cos(a) * r + swayX;
+        z = Math.sin(a) * r + swayZ;
+        y = -Math.pow(u, 1.12) * 1.48 * scale;
+        if (u < 0.15) tmp.copy(cRim).lerp(cRock, u / 0.15);
+        else tmp.copy(cRock).lerp(cDeep, (u - 0.15) / 0.85);
+      }
+      positions.push(x, y, z);
+      uvs.push(ia / segA, v);
+      colors.push(tmp.r, tmp.g, tmp.b);
+    }
+  }
+  const stride = segA + 1;
+  for (let iv = 0; iv < segV; iv++) {
+    for (let ia = 0; ia < segA; ia++) {
+      const a = iv * stride + ia;
+      const b = (iv + 1) * stride + ia;
+      const c = (iv + 1) * stride + (ia + 1);
+      const d = iv * stride + (ia + 1);
+      indices.push(a, d, b, b, d, c);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ map: cliffRockTex, vertexColors: true, roughness: 0.88, metalness: 0.05 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  mesh.name = tagName;
+  g.add(mesh);
+  return g;
+}
+
+satSpecs.forEach((sp, idx) => {
+  const sg = buildCraggyIsletMesh(sp.sc, idx * 2.1 + 0.7, `sat-${idx}`);
+
+  // 3-shard mini glowing crystal cluster socketed under each craggy islet!
+  const cMat = idx % 2 === 0 ? crystalMat : crystalMat2;
+  [[0, 0, 0.09, 0.42, 0, 0], [0.09, 0.04, 0.06, 0.28, 0.3, -0.2], [-0.08, -0.04, 0.055, 0.24, -0.25, 0.28]].forEach(([ox, oz, rad, h, rx, rz]) => {
+    const cg = new THREE.CylinderGeometry(0.01, rad * sp.sc, h * sp.sc, 6);
+    cg.translate(0, h * sp.sc * 0.45, 0);
+    const cm = new THREE.Mesh(cg, cMat);
+    cm.position.set(ox * sp.sc, -1.05 * sp.sc, oz * sp.sc);
+    cm.rotation.set(Math.PI + rx, 0, rz);
+    sg.add(cm);
+  });
+
+  // 3 delicate miniature draping vines hanging off each satellite islet!
+  for (let v = 0; v < 3; v++) {
+    const va = (v / 3) * Math.PI * 2 + idx;
+    const vx = Math.cos(va) * 0.82 * sp.sc, vz = Math.sin(va) * 0.82 * sp.sc;
+    const vc = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(vx, 0.0, vz),
+      new THREE.Vector3(vx * 1.06, -0.45 * sp.sc, vz * 1.06),
+      new THREE.Vector3(vx * 1.02, -0.92 * sp.sc, vz * 1.02),
+    ]);
+    sg.add(new THREE.Mesh(new THREE.TubeGeometry(vc, 8, 0.015 * sp.sc, 5, false), vineMat));
+  }
+
+  // Bespoke Top Landmark per Satellite Islet (Miniature Botanical Tree / Glowing Rune Obelisk / Crystal Spire!)
+  if (sp.kind === 'sakura' || sp.kind === 'oak') {
+    const mCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.14 * sp.sc, 0),
+      new THREE.Vector3(0.05 * sp.sc, 0.42 * sp.sc, 0.03 * sp.sc),
+      new THREE.Vector3(-0.02 * sp.sc, 0.68 * sp.sc, 0.02 * sp.sc),
+    ]);
+    sg.add(new THREE.Mesh(new THREE.TubeGeometry(mCurve, 6, 0.055 * sp.sc, 6, false), barkMat));
+    const mSprigGeo = new THREE.PlaneGeometry(0.72 * sp.sc, 0.72 * sp.sc);
+    const fMat = sp.kind === 'sakura' ? blossomFoliageMat : oakFoliageMat;
+    for (let k = 0; k < 5; k++) {
+      const mc = new THREE.Mesh(mSprigGeo, fMat);
+      mc.position.set(Math.cos(k * 1.3) * 0.12 * sp.sc, (0.72 + (k % 2) * 0.12) * sp.sc, Math.sin(k * 1.3) * 0.12 * sp.sc);
+      mc.rotation.set(0.2 * (k % 2 - 0.5), k * (Math.PI / 5), 0.15);
+      sg.add(mc);
+    }
+  } else if (sp.kind === 'obelisk') {
+    // Ancient Sky-Ruin Stone Obelisk with Glowing Rune Ring!
+    const ob = new THREE.Mesh(new THREE.CylinderGeometry(0.07 * sp.sc, 0.15 * sp.sc, 0.72 * sp.sc, 6), stoneMat);
+    ob.position.y = 0.48 * sp.sc;
+    ob.name = `sat-${idx}`;
+    sg.add(ob);
+    const rune = new THREE.Mesh(new THREE.TorusGeometry(0.13 * sp.sc, 0.02 * sp.sc, 8, 16), crystalMat);
+    rune.rotation.x = Math.PI / 2;
+    rune.position.y = 0.56 * sp.sc;
+    sg.add(rune);
+  } else {
+    // Glowing Surface Mana Crystal Outcrop!
+    const sc1 = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.14 * sp.sc, 0.62 * sp.sc, 6), crystalMat);
+    sc1.position.set(0, 0.42 * sp.sc, 0);
+    sg.add(sc1);
+    const sc2 = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.09 * sp.sc, 0.42 * sp.sc, 6), crystalMat2);
+    sc2.position.set(0.14 * sp.sc, 0.32 * sp.sc, 0.06 * sp.sc);
+    sc2.rotation.z = -0.35;
+    sg.add(sc2);
+  }
+
+  worldRoot.add(sg);
+  satRocks.push({ group: sg, ...sp, bounceY: 0, bounceVel: 0 });
+});
+
+// =====================================================================
+// 11. PAINTERLY VOLUMETRIC CUMULUS CLOUDS (3x Lower Overdraw -> Silky 30 FPS!), 300° PANORAMIC AURORA & FIREFLIES!
+// =====================================================================
+const cloudSprites = [];
+const clouds = [];
+for (let i = 0; i < 10; i++) {
+  const cg = new THREE.Group();
+  // 4 lush multi-lobe watercolor puffs per cloud (visually rich Ghibli cumulus with 3x faster fill-rate!)
+  const puffLayout = [
+    [-0.95, -0.06,  0.08, 1.95],
+    [ 0.00,  0.34,  0.00, 2.45],
+    [ 0.95, -0.08, -0.06, 1.90],
+    [ 0.05, -0.10,  0.24, 2.05],
+  ];
+  const scCloud = 0.82 + (i % 4) * 0.22;
+  for (const [px, py, pz, ps] of puffLayout) {
+    const sm = new THREE.SpriteMaterial({
+      map: cloudPuffTex,
+      color: '#FFFFFF',
+      transparent: true,
+      opacity: 0.80,
+      depthWrite: false
+    });
+    const sp = new THREE.Sprite(sm);
+    sp.position.set(px * scCloud, py * scCloud, pz * scCloud);
+    sp.scale.set(ps * scCloud * 1.24, ps * scCloud * 0.88, 1);
+    cg.add(sp);
+    cloudSprites.push(sm);
+  }
+  const a = (i / 10) * Math.PI * 2 + 0.18;
+  const dist = 8.8 + (i % 4) * 2.5;
+  const cy = -4.2 + (i % 5) * 1.55;
+  cg.position.set(Math.cos(a) * dist, cy, Math.sin(a) * dist);
+  scene.add(cg);
+  clouds.push({ group: cg, ang: a, dist, baseY: cy, spd: 0.024 + (i % 3) * 0.010 });
+}
+
+// GLSL 300-Degree Panoramic Sky Aurora Curtain (Always Gorgeously Visible From ANY Orbit Angle!)
+const auroraUniforms = { uTime: { value: 0 }, uOpacity: { value: 0.0 } };
+const auroraGeo = new THREE.CylinderGeometry(28, 30, 12, 72, 8, true);
+const auroraMesh = new THREE.Mesh(
+  auroraGeo,
+  new THREE.ShaderMaterial({
+    uniforms: auroraUniforms,
+    transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
+    vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+      uniform float uTime;
+      uniform float uOpacity;
+      varying vec2 vUv;
+      void main() {
+        if (uOpacity < 0.01) discard;
+        float w1 = 0.5 + 0.5 * sin(vUv.x * 25.132 - uTime * 1.1 + sin(vUv.x * 12.566 + uTime * 0.6) * 2.0);
+        float w2 = 0.5 + 0.5 * sin(vUv.x * 50.265 + uTime * 0.8 + vUv.y * 3.5);
+        float curtain = smoothstep(0.0, 0.28, vUv.y) * pow(1.0 - vUv.y, 1.30);
+        vec3 cGreen  = vec3(0.08, 0.96, 0.78);
+        vec3 cCyan   = vec3(0.18, 0.72, 1.0);
+        vec3 cViolet = vec3(0.68, 0.32, 1.0);
+        vec3 col = mix(cGreen, cCyan, smoothstep(0.2, 0.68, vUv.y));
+        col = mix(col, cViolet, smoothstep(0.55, 0.96, vUv.y + 0.2 * sin(vUv.x * 12.566 + uTime)));
+        float alpha = curtain * (0.26 + 0.66 * w1 * (0.55 + 0.45 * w2)) * uOpacity;
+        gl_FragColor = vec4(col * 1.28, alpha);
+      }
+    `
+  })
+);
+auroraMesh.position.set(0, 6.2, 0);
+scene.add(auroraMesh);
+
+// Starfield & 60 Sky Fireflies (Glow in Night Mode!)
+const starPos = new Float32Array(320 * 3);
+for (let i = 0; i < 320; i++) {
+  const th = Math.random() * Math.PI * 2;
+  const ph = Math.acos(Math.random() * 0.85 + 0.1);
+  const r = 68;
+  starPos[i * 3]     = r * Math.sin(ph) * Math.cos(th);
+  starPos[i * 3 + 1] = r * Math.cos(ph);
+  starPos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
+}
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+const starMat = new THREE.PointsMaterial({ color: '#E8F4FF', size: 0.45, transparent: true, opacity: 0.0, depthWrite: false });
+scene.add(new THREE.Points(starGeo, starMat));
+
+const fireflies = [];
+const ffGeo = new THREE.SphereGeometry(0.045, 6, 6);
+for (let i = 0; i < 56; i++) {
+  const fm = new THREE.Mesh(ffGeo, new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? '#5CF6FF' : '#FFE078', transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  islandRoot.add(fm);
+  fireflies.push({ mesh: fm, a: Math.random() * Math.PI * 2, r: 1.2 + Math.random() * 3.4, y: -1.8 + Math.random() * 4.2, spd: 0.35 + Math.random() * 0.45 });
+}
+
+// =====================================================================
+// 12. INTERACTIVE CONTROLS, MODES, RAYCASTING & PARAMETER SLIDERS
+// =====================================================================
+let currentMode = 'morning';
+let altVal = 0.50;
+let wfSpeed = 1.0;
+let millSpeed = 1.0;
+let islandSpin = 0.40;
+let hearthLit = true; // Gentle sunlit chimney smoke always rising on load!
+let ripplePower = 0.0;
+
+const modeTargets = {
+  morning: {
+    top: new THREE.Color('#2B84DC'), mid: new THREE.Color('#8ED0F8'), bot: new THREE.Color('#E3F4FF'),
+    sunCol: new THREE.Color('#FFF7E4'), sunInt: 2.05, sunPos: new THREE.Vector3(11, 16, 10),
+    hemiSky: new THREE.Color('#DFF2FF'), hemiGnd: new THREE.Color('#5A7B68'), hemiInt: 0.95,
+    rimCol: new THREE.Color('#8CE2FF'), rimInt: 0.65, cloudCol: new THREE.Color('#FFFFFF'),
+    night: 0.0, winEm: 0.22, crysEm: 0.35, crysLight: 0.35, auroraOp: 0.0, starOp: 0.0
+  },
+  sunset: {
+    top: new THREE.Color('#3B326B'), mid: new THREE.Color('#E88565'), bot: new THREE.Color('#FFD29D'),
+    sunCol: new THREE.Color('#FFB266'), sunInt: 2.25, sunPos: new THREE.Vector3(-12, 7.5, -10),
+    hemiSky: new THREE.Color('#FFD2B2'), hemiGnd: new THREE.Color('#4B3342'), hemiInt: 0.82,
+    rimCol: new THREE.Color('#FF9664'), rimInt: 1.15, cloudCol: new THREE.Color('#FFD7BA'),
+    night: 0.25, winEm: 1.65, crysEm: 0.55, crysLight: 0.85, auroraOp: 0.12, starOp: 0.25
+  },
+  night: {
+    top: new THREE.Color('#061229'), mid: new THREE.Color('#0F254C'), bot: new THREE.Color('#163668'),
+    sunCol: new THREE.Color('#8CC2FF'), sunInt: 0.85, sunPos: new THREE.Vector3(-8, 14, 10),
+    hemiSky: new THREE.Color('#3562A8'), hemiGnd: new THREE.Color('#122440'), hemiInt: 0.68,
+    rimCol: new THREE.Color('#22EEFF'), rimInt: 1.55, cloudCol: new THREE.Color('#355280'),
+    night: 1.0, winEm: 2.35, crysEm: 1.95, crysLight: 5.2, auroraOp: 0.95, starOp: 0.95
+  }
+};
+
+function setMode(mode, silent = false) {
+  if (!modeTargets[mode]) return;
+  currentMode = mode;
+  document.body.classList.remove('mode-morning', 'mode-sunset', 'mode-night');
+  document.body.classList.add(`mode-${mode}`);
+  ['morning', 'sunset', 'night'].forEach(m => document.getElementById(`btn-${m}`).classList.toggle('active', m === mode));
+  if (mode === 'sunset' || mode === 'night') hearthLit = true;
+  if (!silent) playCrystalChime(mode === 'night' ? 880 : (mode === 'sunset' ? 587.33 : 659.25));
+}
+
+function snapModeImmediate(mode) {
+  setMode(mode, true);
+  const tgt = modeTargets[mode];
+  skyUniforms.uTop.value.copy(tgt.top);
+  skyUniforms.uMid.value.copy(tgt.mid);
+  skyUniforms.uBot.value.copy(tgt.bot);
+  skyUniforms.uSunCol.value.copy(tgt.sunCol);
+  skyUniforms.uNight.value = tgt.night;
+  sunLight.color.copy(tgt.sunCol); sunLight.intensity = tgt.sunInt; sunLight.position.copy(tgt.sunPos);
+  hemiLight.color.copy(tgt.hemiSky); hemiLight.groundColor.copy(tgt.hemiGnd); hemiLight.intensity = tgt.hemiInt;
+  rimLight.color.copy(tgt.rimCol); rimLight.intensity = tgt.rimInt;
+  for (const csm of cloudSprites) csm.color.copy(tgt.cloudCol);
+  waterUniforms.uNight.value = tgt.night;
+  winGlowMat.emissiveIntensity = hearthLit ? Math.max(1.75, tgt.winEm) : tgt.winEm;
+  crystalMat.emissiveIntensity = tgt.crysEm;
+  crystalMat2.emissiveIntensity = tgt.crysEm;
+  crystalGlowLight.intensity = tgt.crysLight;
+  auroraUniforms.uOpacity.value = tgt.auroraOp;
+  starMat.opacity = tgt.starOp;
+}
+
+document.getElementById('btn-morning').addEventListener('click', () => setMode('morning'));
+document.getElementById('btn-sunset').addEventListener('click', () => setMode('sunset'));
+document.getElementById('btn-night').addEventListener('click', () => setMode('night'));
+document.getElementById('btn-chime').addEventListener('click', () => {
+  satRocks.forEach((sr, i) => { sr.bounceVel = 3.2 + (i % 3) * 0.8; });
+  ripplePower = 1.0;
+  hearthLit = true;
+  playCrystalChime(783.99);
+});
+document.getElementById('btn-sound').addEventListener('click', e => {
+  soundEnabled = !soundEnabled;
+  e.target.textContent = soundEnabled ? '音效: 开' : '音效: 关';
+});
+
+// Right-Side Parameter Sliders
+document.getElementById('sl-alt').addEventListener('input', e => {
+  altVal = Number(e.target.value) / 100;
+  document.getElementById('v-alt').textContent = `${(0.5 + altVal).toFixed(1)}×`;
+});
+document.getElementById('sl-wf').addEventListener('input', e => {
+  wfSpeed = Number(e.target.value) / 100;
+  waterUniforms.uFlowSpd.value = wfSpeed;
+  document.getElementById('v-wf').textContent = `${wfSpeed.toFixed(1)}×`;
+});
+document.getElementById('sl-mill').addEventListener('input', e => {
+  millSpeed = Number(e.target.value) / 100;
+  document.getElementById('v-mill').textContent = `${millSpeed.toFixed(1)}×`;
+});
+document.getElementById('sl-spin').addEventListener('input', e => {
+  islandSpin = Number(e.target.value) / 100;
+  document.getElementById('v-spin').textContent = `${islandSpin.toFixed(1)}×`;
+});
+
+// Raycasting: Click Satellite Rocks (Bounce + Chime), Buildings (Light + Smoke), Water (Ripple)!
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let downPos = { x: 0, y: 0 };
+renderer.domElement.addEventListener('pointerdown', e => { downPos = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 7) return;
+  pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(worldRoot.children, true);
+  if (!hits.length) return;
+  const hit = hits[0];
+  const nm = hit.object.name || '';
+  if (nm.startsWith('sat-')) {
+    const idx = Number(nm.split('-')[1]);
+    satRocks[idx].bounceVel = 4.2;
+    playCrystalChime(523.25 + idx * 110);
+  } else if (nm === 'building-click') {
+    hearthLit = !hearthLit;
+    playCrystalChime(hearthLit ? 740 : 494);
+  } else if (nm === 'water-click') {
+    waterUniforms.uRipplePt.value.set(hit.point.x, hit.point.z);
+    ripplePower = 1.0;
+    playWaterDrop();
+  }
+});
+
+// Apply URL Params & Presets for Multi-Angle Visual QA
+if (['morning', 'sunset', 'night'].includes(params.get('mode'))) snapModeImmediate(params.get('mode'));
+window.__setCam = name => {
+  if (name === 'waterfall') {
+    camera.position.set(5.8, 1.65, 6.8);
+    controls.target.set(1.85, -1.05, 1.95);
+  } else if (name === 'under') {
+    camera.position.set(-4.8, -3.2, 10.6);
+    controls.target.set(0.0, -1.65, 0.0);
+  } else if (name === 'windmill') {
+    camera.position.set(2.8, 4.1, 5.8);
+    controls.target.set(-1.35, 1.55, -0.45);
+  } else {
+    camera.position.set(11.2, 5.4, 15.2);
+    controls.target.set(0.0, -0.15, 0.0);
+  }
+  controls.update();
+};
+if (params.get('cam')) window.__setCam(params.get('cam'));
+
+// =====================================================================
+// 13. 15.0s CINEMA AUTO-SHOWCASE RECORDER (#btn-record)
+// =====================================================================
+let cinemaActive = false;
+let cinemaStart = 0;
+let mediaRecorder = null;
+let recordedChunks = [];
+
+function startCinemaRecording() {
+  if (cinemaActive) return;
+  cinemaActive = true;
+  window.__RECORD_DONE = false;
+  cinemaStart = performance.now();
+
+  snapModeImmediate('morning');
+  hearthLit = true;
+  islandRoot.rotation.y = 0.0; // Deterministic hero alignment!
+  document.getElementById('dock').style.display = 'none';
+  document.getElementById('param-panel').style.display = 'none';
+
+  const stream = renderer.domElement.captureStream(30);
+  const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+  recordedChunks = [];
+  mediaRecorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_800_000 });
+  mediaRecorder.ondataavailable = ev => { if (ev.data.size > 0) recordedChunks.push(ev.data); };
+  mediaRecorder.onstop = () => {
+    const blob = new Blob(recordedChunks, { type: 'video/webm' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'floating_island_raw.webm';
+    a.click();
+    window.__RECORD_DONE = true;
+    document.getElementById('dock').style.display = '';
+    document.getElementById('param-panel').style.display = '';
+  };
+  mediaRecorder.start();
+
+  // 15.0s Choreography:
+  // 0.0-3.5s: Sunlit Morning Hero Orbit
+  // 3.5-7.4s: Swoop Low & Close Past Waterfall Plunge & Glowing Underside Crystals (5.0s Satellite Bounce!)
+  // 7.4-10.8s: Golden Sunset Cloud Sea (7.4s) + Cottage Lights & Chimney Smoke
+  // 10.8-15.0s: Crystal Aurora Night Reveal (10.8s) — Blazing Underside Crystals + Sky Aurora + Fireflies!
+  setTimeout(() => { satRocks.forEach((s, i) => s.bounceVel = 3.6 + (i % 2)); ripplePower = 1.0; }, 5000);
+  setTimeout(() => setMode('sunset', true), 7400);
+  setTimeout(() => setMode('night', true), 10800);
+  setTimeout(() => {
+    cinemaActive = false;
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+  }, 15000);
+}
+document.getElementById('btn-record').addEventListener('click', startCinemaRecording);
+
+// =====================================================================
+// 14. MAIN ANIMATION LOOP
+// =====================================================================
+const clock = new THREE.Clock();
+const wfLipX = WF_DX * WF_EDGE_R, wfLipZ = WF_DZ * WF_EDGE_R;
+const wfTx = -WF_DZ, wfTz = WF_DX;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t  = clock.getElapsedTime();
+
+  // 1) Smooth Atmospheric & Lighting Interpolation
+  const tgt = modeTargets[currentMode];
+  const k = 1 - Math.exp(-dt * 3.0);
+  skyUniforms.uTop.value.lerp(tgt.top, k);
+  skyUniforms.uMid.value.lerp(tgt.mid, k);
+  skyUniforms.uBot.value.lerp(tgt.bot, k);
+  skyUniforms.uSunCol.value.lerp(tgt.sunCol, k);
+  skyUniforms.uNight.value += (tgt.night - skyUniforms.uNight.value) * k;
+  sunLight.color.lerp(tgt.sunCol, k);
+  sunLight.intensity += (tgt.sunInt - sunLight.intensity) * k;
+  sunLight.position.lerp(tgt.sunPos, k);
+  hemiLight.color.lerp(tgt.hemiSky, k);
+  hemiLight.groundColor.lerp(tgt.hemiGnd, k);
+  hemiLight.intensity += (tgt.hemiInt - hemiLight.intensity) * k;
+  rimLight.color.lerp(tgt.rimCol, k);
+  rimLight.intensity += (tgt.rimInt - rimLight.intensity) * k;
+  for (const csm of cloudSprites) csm.color.lerp(tgt.cloudCol, k);
+
+  waterUniforms.uTime.value = t;
+  waterUniforms.uNight.value += (tgt.night - waterUniforms.uNight.value) * k;
+  ripplePower = Math.max(0, ripplePower - dt * 0.65);
+  waterUniforms.uRipple.value = ripplePower;
+
+  const targetWin = hearthLit ? Math.max(1.85, tgt.winEm) : tgt.winEm;
+  winGlowMat.emissiveIntensity += (targetWin - winGlowMat.emissiveIntensity) * k;
+  const pulse = 1.0 + 0.14 * Math.sin(t * 2.6);
+  crystalMat.emissiveIntensity  += (tgt.crysEm * pulse - crystalMat.emissiveIntensity) * k;
+  crystalMat2.emissiveIntensity += (tgt.crysEm * pulse - crystalMat2.emissiveIntensity) * k;
+  crystalGlowLight.intensity    += (tgt.crysLight * pulse - crystalGlowLight.intensity) * k;
+  auroraUniforms.uTime.value = t;
+  auroraUniforms.uOpacity.value += (tgt.auroraOp - auroraUniforms.uOpacity.value) * k;
+  starMat.opacity += (tgt.starOp - starMat.opacity) * k;
+
+  // 2) Island Gentle Sky Levitation + Adjustable Slow Rotation + Windmill Spin
+  const baseAlt = (altVal - 0.5) * 1.65;
+  islandRoot.position.y = baseAlt + Math.sin(t * 0.95) * 0.24;
+  if (!params.get('cam') && !cinemaActive) {
+    islandRoot.rotation.y += islandSpin * 0.16 * dt;
+  }
+  millRotor.rotation.z -= (1.45 * millSpeed) * dt;
+
+  // 3) Sway Hanging Vines gently in sky breeze
+  for (const v of hangingVines) {
+    v.group.rotation.z = Math.sin(t * 1.7 + v.phase) * 0.08;
+    v.group.rotation.x = Math.cos(t * 1.3 + v.phase) * 0.06;
+  }
+
+  // 4) Waterfall Mist & Plunge Droplets
+  for (const mp of mistParticles) {
+    mp.t = (mp.t + mp.spd * wfSpeed * dt) % 1.0;
+    const u = mp.t;
+    const out = 0.22 + Math.pow(u, 0.55) * 0.72 + Math.sin(t * 3 + mp.side * 5) * 0.10;
+    const my = WATER_Y - 0.15 - Math.pow(u, 1.2) * 5.75;
+    mp.mesh.position.set(wfLipX + WF_DX * out + wfTx * mp.side, my, wfLipZ + WF_DZ * out + wfTz * mp.side);
+    const sc = mp.sc * (0.4 + u * 1.45);
+    mp.mesh.scale.setScalar(sc);
+    mp.mesh.material.opacity = Math.sin(u * Math.PI) * (0.35 + u * 0.30);
+  }
+
+  // 5) Dreamy Wispy Curling Cottage Chimney Smoke + Bobbing Rowboat (Zero Water Clipping!)
+  boatG.position.y = WATER_Y + 0.015 + Math.sin(t * 2.0) * 0.012;
+  boatG.rotation.z = Math.sin(t * 1.5) * 0.032;
+  boatG.rotation.x = Math.cos(t * 1.3) * 0.024;
+  for (const sp of smokePuffs) {
+    sp.t = (sp.t + dt * 0.26) % 1.0;
+    const u = sp.t;
+    const curlX = Math.pow(u, 1.30) * 0.52 + Math.sin(t * 1.5 + u * 5.0) * 0.15 * u + sp.drift * u;
+    const curlZ = Math.pow(u, 1.20) * 0.38 + Math.cos(t * 1.2 + u * 4.0) * 0.11 * u;
+    sp.mesh.position.set(-0.34 + curlX, 1.40 + u * 2.05, -0.18 + curlZ);
+    const s = 0.30 + Math.pow(u, 0.72) * 1.22;
+    sp.mesh.scale.set(s, s, 1);
+    sp.mesh.material.rotation = sp.rot0 + u * 1.8;
+    const env = Math.sin(u * Math.PI) * (1.0 - 0.30 * u);
+    sp.mesh.material.opacity = hearthLit ? env * 0.72 : 0.0;
+  }
+
+  // 6) Orbiting Satellite Floating Islets + Elastic Click Bounce
+  for (const sr of satRocks) {
+    sr.ang += (0.08 + islandSpin * 0.08) * dt;
+    sr.bounceVel -= 14.0 * sr.bounceY * dt;
+    sr.bounceVel *= Math.exp(-dt * 2.8);
+    sr.bounceY += sr.bounceVel * dt;
+    sr.group.position.set(
+      Math.cos(sr.ang) * sr.orbitR,
+      baseAlt + sr.y + Math.sin(t * 1.35 + sr.ang) * 0.26 + sr.bounceY,
+      Math.sin(sr.ang) * sr.orbitR
+    );
+    sr.group.rotation.y = -sr.ang * 0.6;
+  }
+
+  // 7) Drifting Sky Clouds & Night Fireflies
+  for (const cl of clouds) {
+    cl.ang += cl.spd * dt;
+    cl.group.position.set(Math.cos(cl.ang) * cl.dist, cl.baseY + Math.sin(t * 0.5 + cl.ang) * 0.18, Math.sin(cl.ang) * cl.dist);
+  }
+  const ffOp = skyUniforms.uNight.value;
+  for (const ff of fireflies) {
+    ff.a += ff.spd * dt;
+    ff.mesh.position.set(Math.cos(ff.a) * ff.r, ff.y + Math.sin(t * 2.2 + ff.a * 2.0) * 0.35, Math.sin(ff.a) * ff.r);
+    ff.mesh.material.opacity = ffOp * (0.45 + 0.55 * Math.sin(t * 4.5 + ff.a * 3.0));
+  }
+
+  // 8) 15.0s Cinema Camera Choreography (Always Full-Island Framed + Smooth Waterfall/Windmill Glide + Panoramic Aurora Finale!)
+  if (cinemaActive) {
+    const ct = Math.min(15.0, (performance.now() - cinemaStart) / 1000);
+    const ss = (e0, e1, x) => { const u = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return u * u * (3 - 2 * u); };
+    // Smooth close-in glide during 3.4s..7.4s to admire waterfall, rowboat, windmill & bouncing islets (NEVER buried in dark rock!)
+    const glideIn  = ss(3.2, 4.8, ct);
+    const glideOut = ss(6.6, 8.2, ct);
+    const glideB   = glideIn * (1.0 - glideOut);
+
+    // Graceful hero arc sweeping around the scenic front-right waterfall & windmill side (0.48 -> 0.96 -> 0.56 rad!)
+    const ang = 0.48 + Math.sin(ss(0.0, 15.0, ct) * Math.PI) * 0.48 + ss(0.0, 15.0, ct) * 0.14;
+    const rad = 18.8 * (1 - glideB) + 12.6 * glideB;
+    const h   =  5.4 * (1 - glideB) +  2.9 * glideB + ss(10.8, 15.0, ct) * 0.5;
+    const ly  = -0.05 * (1 - glideB) + 0.15 * glideB;
+
+    camera.position.set(Math.sin(ang) * rad, h, Math.cos(ang) * rad);
+    camera.lookAt(0.0, ly, 0.0);
+  } else {
+    controls.update();
+  }
+
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+animate();
+</script>
+</body>
+</html>
