@@ -1,0 +1,1842 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>3D 小熊软糖 · Q弹果冻物理实验室 | 开源淘金客</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #fff0f5;
+  }
+  canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  canvas.dragging-bear { cursor: grabbing; }
+
+  /* 顶部极简杂志标题 */
+  #hud-title {
+    position: fixed; top: 20px; left: 24px; z-index: 10; pointer-events: none;
+    transition: color 0.5s ease;
+  }
+  #hud-title .eyebrow {
+    font-size: 11px; font-weight: 800; letter-spacing: 2.2px; text-transform: uppercase;
+    color: #f43f5e; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;
+    transition: color 0.5s ease;
+  }
+  #hud-title h1 {
+    font-size: 26px; font-weight: 900; letter-spacing: -0.02em;
+    color: #2d1b2e; line-height: 1.15;
+    text-shadow: 0 2px 12px rgba(255, 255, 255, 0.7);
+    transition: color 0.5s ease, text-shadow 0.5s ease;
+  }
+  #hud-title .sub {
+    font-size: 12.5px; color: #7a5c73; margin-top: 4px; font-weight: 500;
+    transition: color 0.5s ease;
+  }
+  body.theme-uv #hud-title .eyebrow { color: #38f9d7; }
+  body.theme-uv #hud-title h1 { color: #f8fafc; text-shadow: 0 0 18px rgba(56, 249, 215, 0.45); }
+  body.theme-uv #hud-title .sub { color: #a5b4fc; }
+  body.theme-sunlit #hud-title .eyebrow { color: #d97706; }
+  body.theme-sunlit #hud-title h1 { color: #3b2314; }
+  body.theme-sunlit #hud-title .sub { color: #7c5233; }
+
+  /* 右上角迷你状态计数 */
+  #hud-badge {
+    position: fixed; top: 22px; right: 24px; z-index: 10;
+    display: flex; align-items: center; gap: 10px;
+    padding: 7px 14px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.76); backdrop-filter: blur(12px);
+    border: 1px solid rgba(244, 63, 94, 0.18);
+    box-shadow: 0 6px 20px rgba(190, 24, 93, 0.08);
+    font-size: 12px; font-weight: 700; color: #4a2545;
+    transition: all 0.45s ease;
+  }
+  #hud-badge .dot {
+    width: 8px; height: 8px; border-radius: 50%; background: #f43f5e;
+    box-shadow: 0 0 8px rgba(244, 63, 94, 0.65);
+  }
+  body.theme-uv #hud-badge {
+    background: rgba(15, 16, 40, 0.76); border-color: rgba(56, 249, 215, 0.35);
+    color: #e2e8f0; box-shadow: 0 6px 24px rgba(56, 249, 215, 0.16);
+  }
+  body.theme-uv #hud-badge .dot { background: #38f9d7; box-shadow: 0 0 10px #38f9d7; }
+
+  /* 底部悬浮控制栏 */
+  #dock {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 20;
+    display: flex; align-items: center; gap: 8px; flex-wrap: nowrap;
+    padding: 8px 12px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.80); backdrop-filter: blur(16px);
+    border: 1px solid rgba(244, 63, 94, 0.16);
+    box-shadow: 0 12px 32px rgba(100, 30, 70, 0.12);
+    transition: all 0.45s ease;
+  }
+  body.theme-uv #dock {
+    background: rgba(15, 16, 38, 0.80); border-color: rgba(139, 92, 246, 0.35);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+  }
+  .sep {
+    width: 1px; height: 20px; background: rgba(120, 70, 100, 0.18); margin: 0 2px;
+  }
+  body.theme-uv .sep { background: rgba(148, 163, 184, 0.25); }
+
+  .btn {
+    border: none; outline: none; cursor: pointer;
+    padding: 8px 13px; border-radius: 999px;
+    font-size: 12.5px; font-weight: 700; white-space: nowrap;
+    color: #4a2545; background: transparent;
+    transition: all 0.2s ease; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .btn:hover { background: rgba(244, 63, 94, 0.10); transform: translateY(-1px); }
+  .btn.active {
+    background: linear-gradient(135deg, #fb7185, #f43f5e); color: #fff;
+    box-shadow: 0 4px 14px rgba(244, 63, 94, 0.35);
+  }
+  .btn.active-sun {
+    background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #3b1d06;
+    box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);
+  }
+  .btn.active-uv {
+    background: linear-gradient(135deg, #22d3ee, #a855f7); color: #fff;
+    box-shadow: 0 4px 16px rgba(168, 85, 247, 0.45);
+  }
+  body.theme-uv .btn { color: #cbd5e1; }
+  body.theme-uv .btn:hover { background: rgba(168, 85, 247, 0.22); color: #fff; }
+  body.theme-uv .btn.active,
+  body.theme-uv .btn.active-uv { color: #fff; }
+
+  .btn-action {
+    background: rgba(244, 63, 94, 0.10); color: #be123c;
+  }
+  .btn-action:hover { background: rgba(244, 63, 94, 0.18); }
+  body.theme-uv .btn-action {
+    background: rgba(56, 249, 215, 0.14); color: #5eead4;
+  }
+  body.theme-uv .btn-action:hover { background: rgba(56, 249, 215, 0.25); }
+
+  .btn-sugar.on {
+    background: linear-gradient(135deg, #38bdf8, #818cf8); color: #fff;
+    box-shadow: 0 4px 12px rgba(99, 102, 241, 0.32);
+  }
+  #btn-record.recording {
+    background: #ef4444; color: #fff;
+    animation: pulseRec 1s infinite;
+  }
+  @keyframes pulseRec {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6); }
+    50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+  }
+
+  /* 右下角轻提示 */
+  #hint {
+    position: fixed; bottom: 26px; right: 24px; z-index: 10; pointer-events: none;
+    font-size: 11.5px; font-weight: 600; color: rgba(90, 55, 80, 0.72);
+    transition: color 0.45s ease;
+  }
+  body.theme-uv #hint { color: rgba(165, 180, 252, 0.72); }
+
+  body.clean-mode #dock,
+  body.clean-mode #hint,
+  body.clean-mode #hud-badge,
+  body.recording-mode #dock,
+  body.recording-mode #hint,
+  body.recording-mode #hud-badge {
+    opacity: 0 !important; pointer-events: none !important;
+  }
+  body.clean-mode #hud-title { opacity: 0 !important; }
+
+  /* 录屏专用：可视化柔光拖拽光标（仅在自动演示拖拽时显示） */
+  #demo-cursor {
+    position: fixed; left: 0; top: 0; z-index: 30; pointer-events: none;
+    width: 44px; height: 44px; margin: -22px 0 0 -22px;
+    border-radius: 50%;
+    border: 2.5px solid rgba(255, 255, 255, 0.92);
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.45) 0%, rgba(244, 63, 94, 0.18) 65%, rgba(244, 63, 94, 0) 100%);
+    box-shadow: 0 0 18px rgba(244, 63, 94, 0.45), inset 0 0 8px rgba(255, 255, 255, 0.65);
+    opacity: 0; transform: translate3d(-100px, -100px, 0) scale(1.1);
+    transition: opacity 0.18s ease;
+  }
+  #demo-cursor.active { opacity: 1; }
+  #demo-cursor.pressing {
+    border-color: #fff;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.72) 0%, rgba(244, 63, 94, 0.36) 65%, rgba(244, 63, 94, 0) 100%);
+  }
+  body.theme-uv #demo-cursor {
+    border-color: #38f9d7;
+    box-shadow: 0 0 22px rgba(56, 249, 215, 0.75), inset 0 0 10px rgba(255, 255, 255, 0.7);
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.165.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.165.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+  <div id="hud-title">
+    <div class="eyebrow">◆ SINGLE-FILE 3D LAB · NO.10</div>
+    <h1>小熊软糖 · Gummy Bears</h1>
+    <div class="sub">按住软糖拖拽撞击连锁弹跳 · SDF 一体平背浇铸 · 酸砂结晶 &amp; 紫外荧光夜</div>
+  </div>
+
+  <div id="hud-badge">
+    <span class="dot"></span>
+    <span id="bear-count-label">软糖数量：9 只</span>
+  </div>
+
+  <div id="dock">
+    <button class="btn active" id="mode-studio" data-mode="studio">🍬 糖果白盘</button>
+    <button class="btn" id="mode-sunlit" data-mode="sunlit">☀️ 阳光水晶</button>
+    <button class="btn" id="mode-uv" data-mode="uv">🟣 紫外荧光夜</button>
+    <div class="sep"></div>
+    <button class="btn btn-action" id="btn-rain">🌧️ 软糖雨</button>
+    <button class="btn btn-action" id="btn-jiggle">💥 全员抖动</button>
+    <button class="btn btn-action btn-sugar" id="btn-sugar">✨ 裹酸砂</button>
+    <div class="sep"></div>
+    <button class="btn" id="btn-record">🎥 录制演示</button>
+  </div>
+
+  <div id="hint">按住小熊拖拽撞击 · 空白处旋转</div>
+  <div id="demo-cursor"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const params = new URLSearchParams(location.search);
+if (params.get('clean') === '1') document.body.classList.add('clean-mode');
+
+/* =========================================================
+ * 1. Web Audio API 程序化软糖 ASMR 音效引擎
+ * ========================================================= */
+let audioCtx = null;
+let lastCollideSoundAt = 0;
+
+function ensureAudio() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function playSquishSound(pitchMul = 1.0, intensity = 1.0) {
+  try {
+    ensureAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    const base = 240 * pitchMul;
+    osc.frequency.setValueAtTime(base * 0.72, now);
+    osc.frequency.exponentialRampToValueAtTime(base * 1.58, now + 0.06);
+    osc.frequency.exponentialRampToValueAtTime(base * 0.90, now + 0.13);
+    osc.frequency.exponentialRampToValueAtTime(base * 1.15, now + 0.20);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.15 * intensity, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.24);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.26);
+
+    const osc2 = audioCtx.createOscillator();
+    const g2 = audioCtx.createGain();
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(base * 2.1, now);
+    osc2.frequency.exponentialRampToValueAtTime(base * 3.1, now + 0.065);
+    g2.gain.setValueAtTime(0.001, now);
+    g2.gain.linearRampToValueAtTime(0.05 * intensity, now + 0.01);
+    g2.gain.exponentialRampToValueAtTime(0.0008, now + 0.12);
+    osc2.connect(g2);
+    g2.connect(audioCtx.destination);
+    osc2.start(now);
+    osc2.stop(now + 0.14);
+  } catch (e) {}
+}
+
+function playCollideSound(strength = 0.8) {
+  const nowMs = performance.now();
+  if (nowMs - lastCollideSoundAt < 55) return;
+  lastCollideSoundAt = nowMs;
+  playSquishSound(0.88 + Math.random() * 0.36, Math.min(1.0, strength));
+}
+
+function playSugarSound(on) {
+  try {
+    ensureAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const bufLen = Math.floor(audioCtx.sampleRate * 0.22);
+    const buf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * 0.45));
+    }
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    const filt = audioCtx.createBiquadFilter();
+    filt.type = 'bandpass';
+    filt.frequency.setValueAtTime(on ? 4600 : 2800, now);
+    filt.Q.setValueAtTime(1.8, now);
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.11, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
+    src.connect(filt);
+    filt.connect(gain);
+    gain.connect(audioCtx.destination);
+    src.start(now);
+  } catch (e) {}
+}
+
+function playModeChime(mode) {
+  try {
+    ensureAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const notes = mode === 'uv' ? [523.25, 659.25, 783.99, 1046.5]
+      : mode === 'sunlit' ? [440, 554.37, 659.25]
+      : [523.25, 659.25, 783.99];
+    notes.forEach((freq, idx) => {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = mode === 'uv' ? 'triangle' : 'sine';
+      const t0 = now + idx * 0.055;
+      o.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(0.065, t0 + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.35);
+      o.connect(g);
+      g.connect(audioCtx.destination);
+      o.start(t0);
+      o.stop(t0 + 0.37);
+    });
+  } catch (e) {}
+}
+
+/* =========================================================
+ * 2. 场景、渲染器与摄影棚 PMREM 环境贴图
+ * ========================================================= */
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.96;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xfff0f5);
+scene.fog = new THREE.FogExp2(0xfff0f5, 0.015);
+
+// 俯斜商业摄影黄金视角：清晰呈现所有平躺小熊软糖的正脸与碰撞区域
+const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 120);
+camera.position.set(0.0, 9.2, 7.6);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.target.set(0, 0.2, 0.25);
+controls.minDistance = 4.5;
+controls.maxDistance = 20.0;
+controls.maxPolarAngle = Math.PI * 0.46;
+controls.minPolarAngle = 0.12;
+
+function buildStudioEnvMap(style = 'studio') {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  const skyColor = style === 'uv' ? 0x090820 : style === 'sunlit' ? 0xfff0d4 : 0xfff4f7;
+  envScene.background = new THREE.Color(skyColor);
+
+  const panels = style === 'uv'
+    ? [
+        { pos: [0, 9, 2], rot: [Math.PI / 2, 0, 0], size: [12, 8], color: 0x3b1d8f, mult: 2.2 },
+        { pos: [-7, 5, 4], rot: [0, Math.PI / 3, 0], size: [7, 6], color: 0x00f5d4, mult: 2.4 },
+        { pos: [7, 5, 3], rot: [0, -Math.PI / 3, 0], size: [7, 6], color: 0xff2a85, mult: 2.4 },
+        { pos: [0, 4, -8], rot: [0, 0, 0], size: [14, 7], color: 0x7c3aed, mult: 1.8 },
+      ]
+    : style === 'sunlit'
+    ? [
+        { pos: [0, 9, 0], rot: [Math.PI / 2, 0, 0], size: [14, 10], color: 0xfff8e7, mult: 2.2 },
+        { pos: [-8, 5, -6], rot: [0, Math.PI / 4, 0], size: [9, 7], color: 0xffcf70, mult: 3.4 },
+        { pos: [8, 4, 4], rot: [0, -Math.PI / 3, 0], size: [8, 6], color: 0xffe4c4, mult: 1.8 },
+        { pos: [0, 3, 8], rot: [0, Math.PI, 0], size: [10, 5], color: 0xffffff, mult: 1.4 },
+      ]
+    : [
+        { pos: [0, 9, 1], rot: [Math.PI / 2, 0, 0], size: [14, 10], color: 0xffffff, mult: 2.4 },
+        { pos: [-8, 5, 4], rot: [0, Math.PI / 3, 0], size: [8, 7], color: 0xffeef4, mult: 2.1 },
+        { pos: [8, 5, 3], rot: [0, -Math.PI / 3, 0], size: [8, 7], color: 0xe8f7ff, mult: 2.1 },
+        { pos: [0, 4, -8], rot: [0, 0, 0], size: [12, 7], color: 0xfff7e6, mult: 1.8 },
+      ];
+
+  panels.forEach(p => {
+    const col = new THREE.Color(p.color).multiplyScalar(p.mult);
+    const mat = new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(p.size[0], p.size[1]), mat);
+    mesh.position.set(...p.pos);
+    mesh.rotation.set(...p.rot);
+    envScene.add(mesh);
+  });
+
+  const rt = pmrem.fromScene(envScene, 0.04);
+  pmrem.dispose();
+  return rt.texture;
+}
+
+const envMaps = {
+  studio: buildStudioEnvMap('studio'),
+  sunlit: buildStudioEnvMap('sunlit'),
+  uv: buildStudioEnvMap('uv'),
+};
+scene.environment = envMaps.studio;
+
+/* =========================================================
+ * 3. 3D 光滑有向距离场（SDF）+ Marching Tetrahedra
+ *    真实 Haribo 开放模具平背浇铸，平躺于盘面时正面朝上！
+ * ========================================================= */
+function smin(a, b, k) {
+  const h = Math.max(k - Math.abs(a - b), 0.0) / k;
+  return Math.min(a, b) - h * h * k * 0.25;
+}
+function smax(a, b, k) {
+  return -smin(-a, -b, k);
+}
+function sdSphere(px, py, pz, cx, cy, cz, r) {
+  const dx = px - cx, dy = py - cy, dz = pz - cz;
+  return Math.sqrt(dx * dx + dy * dy + dz * dz) - r;
+}
+function sdEllipsoid(px, py, pz, cx, cy, cz, rx, ry, rz) {
+  const dx = (px - cx) / rx, dy = (py - cy) / ry, dz = (pz - cz) / rz;
+  const k0 = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  if (k0 < 1e-6) return -Math.min(rx, ry, rz);
+  const gx = dx / rx, gy = dy / ry, gz = dz / rz;
+  const k1 = Math.sqrt(gx * gx + gy * gy + gz * gz);
+  return k0 * (k0 - 1.0) / k1;
+}
+function sdCapsule(px, py, pz, ax, ay, az, bx, by, bz, r) {
+  const pax = px - ax, pay = py - ay, paz = pz - az;
+  const bax = bx - ax, bay = by - ay, baz = bz - az;
+  const denom = bax * bax + bay * bay + baz * baz;
+  const h = Math.max(0.0, Math.min(1.0, (pax * bax + pay * bay + paz * baz) / denom));
+  const dx = pax - bax * h, dy = pay - bay * h, dz = paz - baz * h;
+  return Math.sqrt(dx * dx + dy * dy + dz * dz) - r;
+}
+
+// 局部坐标：直接生成「平躺姿态」小熊！
+// 背面紧贴 y = 0，正脸/耳朵/肚皮朝向 +Y，头朝 -Z，脚朝 +Z
+function bearSDF(x, y, z) {
+  // 把平躺世界坐标映射回经典站立小熊模具坐标 (bx, by, bz)
+  // bx = x, by = 0.96 - z (头在 -Z => by大；脚在 +Z => by小), bz = y - 0.30 (背面 y=0 => bz=-0.30)
+  const bx = x;
+  const by = 0.96 - z;
+  const bz = y - 0.30;
+  const ax = Math.abs(bx);
+
+  // 1. 圆润梨形躯干 + 鼓鼓小肚子
+  const torso = sdEllipsoid(bx, by, bz, 0.0, 0.72, 0.0, 0.45, 0.54, 0.33);
+  const belly = sdEllipsoid(bx, by, bz, 0.0, 0.58, 0.14, 0.37, 0.36, 0.28);
+  let d = smin(torso, belly, 0.15);
+
+  // 2. 饱满小熊头部 + 腮帮子
+  const head = sdEllipsoid(bx, by, bz, 0.0, 1.43, 0.03, 0.43, 0.39, 0.35);
+  const cheek = sdSphere(ax, by, bz, 0.21, 1.35, 0.15, 0.205);
+  let headD = smin(head, cheek, 0.12);
+
+  // 3. 标志性圆耳朵 + 浅凹耳窝
+  const ear = sdSphere(ax, by, bz, 0.31, 1.75, -0.01, 0.175);
+  const earDimple = sdSphere(ax, by, bz, 0.31, 1.75, 0.135, 0.098);
+  const earCarved = smax(ear, -earDimple, 0.035);
+  headD = smin(headD, earCarved, 0.085);
+
+  // 4. 立体小口鼻 + 圆润鼻头
+  const snout = sdEllipsoid(bx, by, bz, 0.0, 1.35, 0.32, 0.17, 0.135, 0.14);
+  const nose = sdEllipsoid(bx, by, bz, 0.0, 1.40, 0.44, 0.062, 0.048, 0.045);
+  headD = smin(headD, snout, 0.08);
+  headD = smin(headD, nose, 0.025);
+
+  // 5. 浮雕圆豆豆眼
+  const eye = sdSphere(ax, by, bz, 0.155, 1.505, 0.34, 0.044);
+  headD = smin(headD, eye, 0.018);
+
+  d = smin(d, headD, 0.095);
+
+  // 6. 微微向上拥抱的可爱胖手臂
+  const arm = sdCapsule(ax, by, bz, 0.34, 0.98, 0.02, 0.51, 0.72, 0.22, 0.148);
+  d = smin(d, arm, 0.11);
+
+  // 7. 短胖小腿与脚掌
+  const leg = sdCapsule(ax, by, bz, 0.22, 0.34, 0.0, 0.27, 0.16, 0.23, 0.165);
+  d = smin(d, leg, 0.095);
+
+  // 8. 真实 Haribo 淀粉模具平背（背面严格平滑贴合 y = 0.0，稳稳平躺不浮空不穿模！）
+  d = smax(d, -y + 0.008, 0.045);
+  return d;
+}
+
+function bearNormal(x, y, z, out) {
+  const e = 0.0025;
+  const nx = bearSDF(x + e, y, z) - bearSDF(x - e, y, z);
+  const ny = bearSDF(x, y + e, z) - bearSDF(x, y - e, z);
+  const nz = bearSDF(x, y, z + e) - bearSDF(x, y, z - e);
+  const len = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1.0;
+  out[0] = nx / len;
+  out[1] = ny / len;
+  out[2] = nz / len;
+}
+
+function buildGummyBearGeometry() {
+  // 平躺包围盒：X 宽 [-0.74, 0.74], Y 厚 [-0.04, 0.84], Z 长 [-1.04, 1.04]
+  const nx = 32, ny = 24, nz = 42;
+  const minX = -0.74, maxX = 0.74;
+  const minY = -0.04, maxY = 0.84;
+  const minZ = -1.04, maxZ = 1.04;
+  const dx = (maxX - minX) / nx;
+  const dy = (maxY - minY) / ny;
+  const dz = (maxZ - minZ) / nz;
+
+  const sx = nx + 1, sy = ny + 1, sz = nz + 1;
+  const field = new Float32Array(sx * sy * sz);
+  const idx = (i, j, k) => (k * sy + j) * sx + i;
+
+  for (let k = 0; k < sz; k++) {
+    const z = minZ + k * dz;
+    for (let j = 0; j < sy; j++) {
+      const y = minY + j * dy;
+      for (let i = 0; i < sx; i++) {
+        const x = minX + i * dx;
+        field[idx(i, j, k)] = bearSDF(x, y, z);
+      }
+    }
+  }
+
+  const TETS = [
+    [0, 5, 1, 6],
+    [0, 1, 2, 6],
+    [0, 2, 3, 6],
+    [0, 3, 7, 6],
+    [0, 7, 4, 6],
+    [0, 4, 5, 6],
+  ];
+  const CORNERS = [
+    [0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0],
+    [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1],
+  ];
+
+  const positions = [];
+  const normals = [];
+  const surfaceSamples = [];
+  const nTmp = [0, 0, 0];
+
+  function interp(p0, p1, v0, v1) {
+    const t = Math.abs(v1 - v0) > 1e-6 ? -v0 / (v1 - v0) : 0.5;
+    let x = p0[0] + (p1[0] - p0[0]) * t;
+    let y = p0[1] + (p1[1] - p0[1]) * t;
+    let z = p0[2] + (p1[2] - p0[2]) * t;
+    const d = bearSDF(x, y, z);
+    bearNormal(x, y, z, nTmp);
+    x -= d * nTmp[0];
+    y -= d * nTmp[1];
+    z -= d * nTmp[2];
+    bearNormal(x, y, z, nTmp);
+    return [x, y, z, nTmp[0], nTmp[1], nTmp[2]];
+  }
+
+  function pushTri(a, b, c) {
+    const e1x = b[0] - a[0], e1y = b[1] - a[1], e1z = b[2] - a[2];
+    const e2x = c[0] - a[0], e2y = c[1] - a[1], e2z = c[2] - a[2];
+    const cx = e1y * e2z - e1z * e2y;
+    const cy = e1z * e2x - e1x * e2z;
+    const cz = e1x * e2y - e1y * e2x;
+    const avgNx = a[3] + b[3] + c[3];
+    const avgNy = a[4] + b[4] + c[4];
+    const avgNz = a[5] + b[5] + c[5];
+    const flip = (cx * avgNx + cy * avgNy + cz * avgNz) < 0;
+    const v1 = flip ? c : b;
+    const v2 = flip ? b : c;
+
+    positions.push(a[0], a[1], a[2], v1[0], v1[1], v1[2], v2[0], v2[1], v2[2]);
+    normals.push(a[3], a[4], a[5], v1[3], v1[4], v1[5], v2[3], v2[4], v2[5]);
+
+    // 仅在朝上的身体正面与侧面采样酸砂晶粒（避开贴地平背）
+    if (a[1] > 0.08 && a[4] > -0.25) {
+      surfaceSamples.push([a[0], a[1], a[2], a[3], a[4], a[5]]);
+    }
+  }
+
+  const cp = new Array(8);
+  const cv = new Float32Array(8);
+
+  for (let k = 0; k < nz; k++) {
+    for (let j = 0; j < ny; j++) {
+      for (let i = 0; i < nx; i++) {
+        let negCount = 0;
+        for (let c = 0; c < 8; c++) {
+          const ci = i + CORNERS[c][0];
+          const cj = j + CORNERS[c][1];
+          const ck = k + CORNERS[c][2];
+          const val = field[idx(ci, cj, ck)];
+          cv[c] = val;
+          if (val < 0) negCount++;
+        }
+        if (negCount === 0 || negCount === 8) continue;
+
+        for (let c = 0; c < 8; c++) {
+          cp[c] = [
+            minX + (i + CORNERS[c][0]) * dx,
+            minY + (j + CORNERS[c][1]) * dy,
+            minZ + (k + CORNERS[c][2]) * dz,
+          ];
+        }
+
+        for (let t = 0; t < 6; t++) {
+          const tet = TETS[t];
+          const inside = [];
+          const outside = [];
+          for (let m = 0; m < 4; m++) {
+            const vi = tet[m];
+            if (cv[vi] < 0) inside.push(vi);
+            else outside.push(vi);
+          }
+          if (inside.length === 0 || inside.length === 4) continue;
+
+          if (inside.length === 1) {
+            const i0 = inside[0];
+            pushTri(
+              interp(cp[i0], cp[outside[0]], cv[i0], cv[outside[0]]),
+              interp(cp[i0], cp[outside[1]], cv[i0], cv[outside[1]]),
+              interp(cp[i0], cp[outside[2]], cv[i0], cv[outside[2]])
+            );
+          } else if (inside.length === 3) {
+            const o0 = outside[0];
+            pushTri(
+              interp(cp[o0], cp[inside[0]], cv[o0], cv[inside[0]]),
+              interp(cp[o0], cp[inside[1]], cv[o0], cv[inside[1]]),
+              interp(cp[o0], cp[inside[2]], cv[o0], cv[inside[2]])
+            );
+          } else {
+            const i0 = inside[0], i1 = inside[1];
+            const o0 = outside[0], o1 = outside[1];
+            const p00 = interp(cp[i0], cp[o0], cv[i0], cv[o0]);
+            const p01 = interp(cp[i0], cp[o1], cv[i0], cv[o1]);
+            const p10 = interp(cp[i1], cp[o0], cv[i1], cv[o0]);
+            const p11 = interp(cp[i1], cp[o1], cv[i1], cv[o1]);
+            pushTri(p00, p01, p11);
+            pushTri(p00, p11, p10);
+          }
+        }
+      }
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.computeBoundingSphere();
+  geo.userData.surfaceSamples = surfaceSamples;
+  return geo;
+}
+
+const bearGeometry = buildGummyBearGeometry();
+
+// 细密半透明酸砂结晶（1050 颗均匀撒布在正面与侧面）
+function buildSugarCrystalMesh() {
+  const samples = bearGeometry.userData.surfaceSamples || [];
+  const count = Math.min(1050, samples.length);
+  const crystalGeo = new THREE.OctahedronGeometry(0.011, 0);
+  const crystalMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    roughness: 0.08,
+    metalness: 0.05,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+    transparent: true,
+    opacity: 0.74,
+    emissive: 0xffffff,
+    emissiveIntensity: 0.06,
+  });
+  const inst = new THREE.InstancedMesh(crystalGeo, crystalMat, count);
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < count; i++) {
+    const s = samples[Math.floor((i * samples.length) / count) % samples.length];
+    const jitter = 0.005;
+    dummy.position.set(
+      s[0] + s[3] * jitter,
+      s[1] + s[4] * jitter,
+      s[2] + s[5] * jitter
+    );
+    dummy.rotation.set(i * 1.73, i * 2.31, i * 0.97);
+    const sc = 0.65 + ((i * 37) % 100) / 145;
+    dummy.scale.set(sc * 1.15, sc * 0.85, sc);
+    dummy.updateMatrix();
+    inst.setMatrixAt(i, dummy.matrix);
+  }
+  inst.instanceMatrix.needsUpdate = true;
+  inst.visible = false;
+  return inst;
+}
+
+/* =========================================================
+ * 4. 6 种宝石级果汁软糖口味材质（含平躺 Q 弹形变 Shader）
+ * ========================================================= */
+const FLAVORS = [
+  { name: '草莓红', color: 0xf01842, atten: 0x9e0022, emissive: 0xe11d48, uvEmissive: 0xff1a75 },
+  { name: '菠萝黄', color: 0xffbe0b, atten: 0xd97706, emissive: 0xf59e0b, uvEmissive: 0xffe600 },
+  { name: '青苹果', color: 0x16d65c, atten: 0x047857, emissive: 0x10b981, uvEmissive: 0x2cff63 },
+  { name: '蜜桃橙', color: 0xff6208, atten: 0xc2410c, emissive: 0xea580c, uvEmissive: 0xff6b00 },
+  { name: '蓝莓蓝', color: 0x0aa5ff, atten: 0x0369a1, emissive: 0x0284c7, uvEmissive: 0x00f0ff },
+  { name: '葡萄紫', color: 0x9b3dff, atten: 0x5b21b6, emissive: 0x7c3aed, uvEmissive: 0xc04dff },
+];
+
+function createGummyMaterial(flavor) {
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(flavor.color),
+    attenuationColor: new THREE.Color(flavor.atten),
+    attenuationDistance: 0.72,
+    transmission: 0.86,
+    opacity: 1.0,
+    transparent: false,
+    thickness: 1.45,
+    ior: 1.47,
+    roughness: 0.11,
+    metalness: 0.0,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
+    sheen: 0.12,
+    sheenRoughness: 0.5,
+    sheenColor: new THREE.Color(flavor.color).lerp(new THREE.Color(0xffffff), 0.35),
+    emissive: new THREE.Color(flavor.emissive),
+    emissiveIntensity: 0.04,
+  });
+
+  const uniforms = {
+    uSquash: { value: 0.0 },
+    uShearX: { value: 0.0 },
+    uShearZ: { value: 0.0 },
+  };
+  mat.userData.jellyUniforms = uniforms;
+  mat.userData.flavor = flavor;
+
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uSquash = uniforms.uSquash;
+    shader.uniforms.uShearX = uniforms.uShearX;
+    shader.uniforms.uShearZ = uniforms.uShearZ;
+    shader.vertexShader = `
+      uniform float uSquash;
+      uniform float uShearX;
+      uniform float uShearZ;
+    ` + shader.vertexShader;
+
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `
+      #include <begin_vertex>
+      // 平躺软糖：Y 为厚度，X/Z 为平面轮廓；碰撞或拖拽时体积守恒扁弹 + 上层果冻惯性剪切晃动
+      float hNorm = clamp(transformed.y / 0.78, 0.0, 1.0);
+      float sy = max(0.55, 1.0 + uSquash);
+      float sxz = 1.0 / sqrt(sy);
+      transformed.x *= sxz;
+      transformed.z *= sxz;
+      transformed.y *= sy;
+      float shearPow = hNorm * hNorm;
+      transformed.x += uShearX * shearPow * 0.36;
+      transformed.z += uShearZ * shearPow * 0.36;
+      `
+    );
+  };
+  return mat;
+}
+
+/* =========================================================
+ * 5. 宽口花边白瓷/水晶糖果盘与柔光桌面舞台
+ * ========================================================= */
+const stageGroup = new THREE.Group();
+scene.add(stageGroup);
+
+const tableGeo = new THREE.CylinderGeometry(30, 30, 0.4, 64);
+const tableMat = new THREE.MeshStandardMaterial({
+  color: 0xffe6ef,
+  roughness: 0.55,
+  metalness: 0.02,
+});
+const tableMesh = new THREE.Mesh(tableGeo, tableMat);
+tableMesh.position.y = -0.58;
+tableMesh.receiveShadow = true;
+stageGroup.add(tableMesh);
+
+// 略微加大盘径至 5.2，给平躺小熊更宽敞的拖拽与连锁撞击空间
+const dishPoints = [
+  new THREE.Vector2(0.001, -0.38),
+  new THREE.Vector2(3.10, -0.38),
+  new THREE.Vector2(3.50, -0.28),
+  new THREE.Vector2(3.85, -0.14),
+  new THREE.Vector2(4.65, -0.04),
+  new THREE.Vector2(5.28, 0.22),
+  new THREE.Vector2(5.38, 0.32),
+  new THREE.Vector2(5.28, 0.36),
+  new THREE.Vector2(5.05, 0.26),
+  new THREE.Vector2(4.45, 0.04),
+  new THREE.Vector2(3.60, 0.0),
+  new THREE.Vector2(0.001, 0.0),
+];
+const dishGeo = new THREE.LatheGeometry(dishPoints, 96);
+const dishMat = new THREE.MeshPhysicalMaterial({
+  color: 0xffffff,
+  roughness: 0.12,
+  metalness: 0.02,
+  clearcoat: 1.0,
+  clearcoatRoughness: 0.06,
+  transmission: 0.0,
+  thickness: 0.45,
+  ior: 1.5,
+  emissive: 0x000000,
+  emissiveIntensity: 0.0,
+});
+const dishMesh = new THREE.Mesh(dishGeo, dishMat);
+dishMesh.receiveShadow = true;
+dishMesh.castShadow = true;
+stageGroup.add(dishMesh);
+
+const rimRingGeo = new THREE.TorusGeometry(5.32, 0.036, 16, 108);
+rimRingGeo.rotateX(Math.PI / 2);
+const rimRingMat = new THREE.MeshStandardMaterial({
+  color: 0xf6c978,
+  roughness: 0.22,
+  metalness: 0.85,
+  emissive: 0x00f5d4,
+  emissiveIntensity: 0.0,
+});
+const rimRing = new THREE.Mesh(rimRingGeo, rimRingMat);
+rimRing.position.y = 0.33;
+stageGroup.add(rimRing);
+
+const sprinkles = [];
+const sprinkleGeo = new THREE.SphereGeometry(0.065, 12, 10);
+for (let i = 0; i < 20; i++) {
+  const ang = (i / 20) * Math.PI * 2 + 0.14;
+  const r = 4.18 + (i % 3) * 0.18;
+  const fl = FLAVORS[i % FLAVORS.length];
+  const spMat = new THREE.MeshPhysicalMaterial({
+    color: fl.color,
+    roughness: 0.15,
+    clearcoat: 1.0,
+    emissive: fl.emissive,
+    emissiveIntensity: 0.12,
+  });
+  const sp = new THREE.Mesh(sprinkleGeo, spMat);
+  sp.position.set(Math.cos(ang) * r, 0.065, Math.sin(ang) * r);
+  sp.scale.set(1.2, 0.72, 1.0);
+  sp.rotation.y = ang;
+  sp.castShadow = true;
+  stageGroup.add(sp);
+  sprinkles.push(sp);
+}
+
+/* =========================================================
+ * 6. 灯光系统 + 悬浮星尘粒子
+ * ========================================================= */
+const hemiLight = new THREE.HemisphereLight(0xffffff, 0xffdbe6, 0.58);
+scene.add(hemiLight);
+
+const keyLight = new THREE.DirectionalLight(0xfffaf4, 1.75);
+keyLight.position.set(5.5, 10.5, 6.0);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.shadow.camera.near = 2.0;
+keyLight.shadow.camera.far = 26.0;
+const sc = 7.2;
+keyLight.shadow.camera.left = -sc;
+keyLight.shadow.camera.right = sc;
+keyLight.shadow.camera.top = sc;
+keyLight.shadow.camera.bottom = -sc;
+keyLight.shadow.bias = -0.0005;
+keyLight.shadow.radius = 3.5;
+scene.add(keyLight);
+
+const rimLight = new THREE.DirectionalLight(0xffe7c2, 1.35);
+rimLight.position.set(-6.0, 5.5, -6.5);
+scene.add(rimLight);
+
+const uvLightA = new THREE.PointLight(0x00f5d4, 0.0, 20);
+uvLightA.position.set(-5.0, 4.5, 3.5);
+scene.add(uvLightA);
+
+const uvLightB = new THREE.PointLight(0xff2a85, 0.0, 20);
+uvLightB.position.set(5.0, 4.2, -2.5);
+scene.add(uvLightB);
+
+function makeBokehTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.35, 'rgba(255,255,255,0.65)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+const bokehTex = makeBokehTexture();
+const dustCount = 54;
+const dustPositions = new Float32Array(dustCount * 3);
+const dustColors = new Float32Array(dustCount * 3);
+const dustMeta = [];
+for (let i = 0; i < dustCount; i++) {
+  const ang = Math.random() * Math.PI * 2;
+  const r = 2.4 + Math.random() * 5.6;
+  const y = 0.5 + Math.random() * 4.8;
+  dustPositions[i * 3] = Math.cos(ang) * r;
+  dustPositions[i * 3 + 1] = y;
+  dustPositions[i * 3 + 2] = Math.sin(ang) * r;
+  const fl = FLAVORS[i % FLAVORS.length];
+  const col = new THREE.Color(fl.uvEmissive);
+  dustColors[i * 3] = col.r;
+  dustColors[i * 3 + 1] = col.g;
+  dustColors[i * 3 + 2] = col.b;
+  dustMeta.push({ ang, r, y, speed: 0.22 + Math.random() * 0.35, phase: Math.random() * Math.PI * 2 });
+}
+const dustGeo = new THREE.BufferGeometry();
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+dustGeo.setAttribute('color', new THREE.BufferAttribute(dustColors, 3));
+const dustMat = new THREE.PointsMaterial({
+  size: 0.34,
+  map: bokehTex,
+  vertexColors: true,
+  transparent: true,
+  opacity: 0.0,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+});
+const dustPoints = new THREE.Points(dustGeo, dustMat);
+scene.add(dustPoints);
+
+/* =========================================================
+ * 7. 平躺小熊软糖实体管理 + 真实弹性碰撞与拖拽物理
+ * ========================================================= */
+const bears = [];
+const bearsGroup = new THREE.Group();
+scene.add(bearsGroup);
+
+let sugarCoated = false;
+const countLabel = document.getElementById('bear-count-label');
+
+function updateBearCountUI() {
+  countLabel.textContent = `软糖数量：${bears.length} 只`;
+}
+
+function spawnBear({
+  flavorIndex = 0,
+  x = 0, y = 0, z = 0,
+  rotY = 0,
+  scale = 1.0,
+  vx = 0, vy = 0, vz = 0,
+  angVel = 0,
+  isHero = false,
+} = {}) {
+  const flavor = FLAVORS[flavorIndex % FLAVORS.length];
+  const mat = createGummyMaterial(flavor);
+  const group = new THREE.Group();
+  const mesh = new THREE.Mesh(bearGeometry, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  group.add(mesh);
+
+  const sugarInst = buildSugarCrystalMesh();
+  sugarInst.visible = sugarCoated;
+  group.add(sugarInst);
+
+  group.position.set(x, y, z);
+  group.rotation.y = rotY;
+  group.scale.setScalar(scale);
+  bearsGroup.add(group);
+
+  const bear = {
+    group,
+    mesh,
+    mat,
+    sugarInst,
+    flavor,
+    scale,
+    radius: 0.80 * scale, // 平面碰撞等效半径
+    vx, vy, vz,
+    angVel,
+    squash: 0,
+    squashVel: 0,
+    shearX: 0,
+    shearXVel: 0,
+    shearZ: 0,
+    shearZVel: 0,
+    phase: Math.random() * Math.PI * 2,
+    isHero,
+  };
+  mesh.userData.bear = bear;
+  bears.push(bear);
+  applyModeToBearMaterial(bear, currentModeBlend);
+  updateBearCountUI();
+  return bear;
+}
+
+// 9 只平躺散落在盘中的高颜值初始布局（各具俏皮朝向，留出绝佳拖拽撞击空间）
+const HERO_LAYOUT = [
+  { flavorIndex: 0, x:  0.00, z:  1.45, rotY:  0.12, scale: 1.08, isHero: true },  // 前中 C 位草莓红
+  { flavorIndex: 1, x: -1.78, z:  0.95, rotY:  0.65, scale: 1.00, isHero: true },  // 左前菠萝黄
+  { flavorIndex: 2, x:  1.82, z:  0.88, rotY: -0.58, scale: 1.00, isHero: true },  // 右前青苹果绿
+  { flavorIndex: 3, x: -2.65, z: -0.78, rotY:  1.15, scale: 0.96, isHero: true },  // 左中蜜桃橙
+  { flavorIndex: 4, x:  2.62, z: -0.82, rotY: -1.10, scale: 0.96, isHero: true },  // 右中蓝莓蓝
+  { flavorIndex: 5, x: -0.92, z: -0.55, rotY: -0.32, scale: 1.02, isHero: true },  // 盘心偏左葡萄紫
+  { flavorIndex: 0, x:  0.98, z: -0.62, rotY:  0.42, scale: 0.96, isHero: true },  // 盘心偏右樱桃红
+  { flavorIndex: 2, x: -1.25, z: -2.25, rotY:  2.45, scale: 0.95, isHero: true },  // 后左青苹果
+  { flavorIndex: 1, x:  1.28, z: -2.18, rotY: -2.30, scale: 0.95, isHero: true },  // 后右菠萝黄
+];
+
+// 撞击/点击果味星点
+const popParticles = [];
+function spawnPopBurst(pos, colorHex, count = 6) {
+  const mat = new THREE.SpriteMaterial({
+    map: bokehTex,
+    color: colorHex,
+    transparent: true,
+    opacity: 0.92,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  for (let i = 0; i < count; i++) {
+    const sp = new THREE.Sprite(mat.clone());
+    sp.position.set(pos.x, pos.y + 0.45, pos.z);
+    const ang = (i / count) * Math.PI * 2 + Math.random() * 0.5;
+    const spd = 1.2 + Math.random() * 1.4;
+    sp.scale.setScalar(0.24 + Math.random() * 0.14);
+    scene.add(sp);
+    popParticles.push({
+      sprite: sp,
+      vx: Math.cos(ang) * spd,
+      vy: 1.4 + Math.random() * 1.3,
+      vz: Math.sin(ang) * spd,
+      life: 0.45,
+      maxLife: 0.45,
+    });
+  }
+}
+
+function jiggleBear(bear, strength = 1.0, dirX = 0, dirZ = 0, silent = false) {
+  bear.squashVel -= 7.5 * strength;
+  // 把世界方向转到小熊局部坐标系施加果冻剪切抖动
+  const cos = Math.cos(-bear.group.rotation.y);
+  const sin = Math.sin(-bear.group.rotation.y);
+  const lx = dirX * cos - dirZ * sin;
+  const lz = dirX * sin + dirZ * cos;
+  bear.shearXVel += (lx || (Math.random() - 0.5) * 2) * 5.2 * strength;
+  bear.shearZVel += (lz || (Math.random() - 0.5) * 2) * 5.2 * strength;
+  if (!silent) playSquishSound(0.88 + Math.random() * 0.28, Math.min(1.1, strength));
+}
+
+function triggerJiggleWave(silent = false) {
+  bears.forEach((b, idx) => {
+    setTimeout(() => {
+      b.squashVel -= 7.2;
+      b.shearXVel += (idx % 2 === 0 ? 1 : -1) * 6.5;
+      b.shearZVel += ((idx % 3) - 1) * 5.0;
+      if (b.group.position.y <= 0.08 && b !== dragBear) {
+        b.vy = 2.4 + (idx % 3) * 0.4;
+        b.angVel += (idx % 2 === 0 ? 1 : -1) * 1.6;
+      }
+      if (!silent && idx < 4) playSquishSound(0.9 + idx * 0.14, 0.7);
+    }, idx * 38);
+  });
+}
+
+function triggerGummyRain(count = 6) {
+  while (bears.length + count > 18) {
+    const idx = bears.findIndex(b => !b.isHero && b !== dragBear);
+    if (idx === -1) break;
+    const removed = bears.splice(idx, 1)[0];
+    bearsGroup.remove(removed.group);
+    removed.mat.dispose();
+  }
+  for (let i = 0; i < count; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const r = 0.5 + Math.random() * 2.8;
+    spawnBear({
+      flavorIndex: Math.floor(Math.random() * FLAVORS.length),
+      x: Math.cos(ang) * r,
+      y: 5.5 + i * 0.65 + Math.random() * 0.35,
+      z: Math.sin(ang) * r,
+      rotY: Math.random() * Math.PI * 2,
+      scale: 0.88 + Math.random() * 0.18,
+      vx: (Math.random() - 0.5) * 1.2,
+      vy: -0.4,
+      vz: (Math.random() - 0.5) * 1.2,
+      angVel: (Math.random() - 0.5) * 5.0,
+      isHero: false,
+    });
+  }
+}
+
+/* =========================================================
+ * 8. 三套光影氛围平滑切换
+ * ========================================================= */
+const MODE_PRESETS = {
+  studio: {
+    bg: new THREE.Color(0xfff0f5),
+    table: new THREE.Color(0xffe6ef),
+    dishColor: new THREE.Color(0xffffff),
+    dishTrans: 0.0,
+    dishRough: 0.12,
+    dishEmissive: new THREE.Color(0x000000),
+    dishEmissiveInt: 0.0,
+    rimColor: new THREE.Color(0xf6c978),
+    rimEmissiveInt: 0.0,
+    hemiInt: 0.58,
+    keyColor: new THREE.Color(0xfffaf4),
+    keyInt: 1.75,
+    rimLightColor: new THREE.Color(0xffe7c2),
+    rimLightInt: 1.35,
+    uvInt: 0.0,
+    dustOpacity: 0.0,
+    bearTrans: 0.86,
+    bearEmissiveInt: 0.04,
+    exposure: 0.96,
+    useUvColor: 0.0,
+  },
+  sunlit: {
+    bg: new THREE.Color(0xffefd6),
+    table: new THREE.Color(0xf5d6b0),
+    dishColor: new THREE.Color(0xfffdf8),
+    dishTrans: 0.68,
+    dishRough: 0.06,
+    dishEmissive: new THREE.Color(0xffb74d),
+    dishEmissiveInt: 0.03,
+    rimColor: new THREE.Color(0xffd27d),
+    rimEmissiveInt: 0.08,
+    hemiInt: 0.52,
+    keyColor: new THREE.Color(0xffcf78),
+    keyInt: 2.15,
+    rimLightColor: new THREE.Color(0xffaa33),
+    rimLightInt: 2.45,
+    uvInt: 0.0,
+    dustOpacity: 0.50,
+    bearTrans: 0.91,
+    bearEmissiveInt: 0.07,
+    exposure: 1.0,
+    useUvColor: 0.0,
+  },
+  uv: {
+    bg: new THREE.Color(0x050412),
+    table: new THREE.Color(0x070618),
+    dishColor: new THREE.Color(0x0b091e),
+    dishTrans: 0.08,
+    dishRough: 0.06,
+    dishEmissive: new THREE.Color(0x1b0b3b),
+    dishEmissiveInt: 0.14,
+    rimColor: new THREE.Color(0x38f9d7),
+    rimEmissiveInt: 2.1,
+    hemiInt: 0.18,
+    keyColor: new THREE.Color(0x8b7aff),
+    keyInt: 0.55,
+    rimLightColor: new THREE.Color(0x00f5d4),
+    rimLightInt: 1.55,
+    uvInt: 16.0,
+    dustOpacity: 0.88,
+    bearTrans: 0.62,
+    bearEmissiveInt: 0.95,
+    exposure: 1.02,
+    useUvColor: 1.0,
+  },
+};
+
+let currentMode = 'studio';
+const currentModeBlend = {
+  bg: MODE_PRESETS.studio.bg.clone(),
+  table: MODE_PRESETS.studio.table.clone(),
+  dishColor: MODE_PRESETS.studio.dishColor.clone(),
+  dishTrans: MODE_PRESETS.studio.dishTrans,
+  dishRough: MODE_PRESETS.studio.dishRough,
+  dishEmissive: MODE_PRESETS.studio.dishEmissive.clone(),
+  dishEmissiveInt: MODE_PRESETS.studio.dishEmissiveInt,
+  rimColor: MODE_PRESETS.studio.rimColor.clone(),
+  rimEmissiveInt: MODE_PRESETS.studio.rimEmissiveInt,
+  hemiInt: MODE_PRESETS.studio.hemiInt,
+  keyColor: MODE_PRESETS.studio.keyColor.clone(),
+  keyInt: MODE_PRESETS.studio.keyInt,
+  rimLightColor: MODE_PRESETS.studio.rimLightColor.clone(),
+  rimLightInt: MODE_PRESETS.studio.rimLightInt,
+  uvInt: MODE_PRESETS.studio.uvInt,
+  dustOpacity: MODE_PRESETS.studio.dustOpacity,
+  bearTrans: MODE_PRESETS.studio.bearTrans,
+  bearEmissiveInt: MODE_PRESETS.studio.bearEmissiveInt,
+  exposure: MODE_PRESETS.studio.exposure,
+  useUvColor: MODE_PRESETS.studio.useUvColor,
+};
+
+const _tmpColA = new THREE.Color();
+const _tmpColB = new THREE.Color();
+
+function applyModeToBearMaterial(bear, b) {
+  bear.mat.transmission = sugarCoated ? b.bearTrans * 0.78 : b.bearTrans;
+  bear.mat.roughness = sugarCoated ? 0.42 : 0.11;
+  bear.mat.clearcoat = sugarCoated ? 0.35 : 1.0;
+  _tmpColA.setHex(bear.flavor.emissive);
+  _tmpColB.setHex(bear.flavor.uvEmissive);
+  bear.mat.emissive.copy(_tmpColA).lerp(_tmpColB, b.useUvColor);
+  bear.mat.emissiveIntensity = b.bearEmissiveInt;
+}
+
+function setMode(mode, silent = false) {
+  if (!MODE_PRESETS[mode]) return;
+  currentMode = mode;
+  scene.environment = envMaps[mode];
+  document.body.classList.toggle('theme-uv', mode === 'uv');
+  document.body.classList.toggle('theme-sunlit', mode === 'sunlit');
+  document.querySelectorAll('#dock [data-mode]').forEach(btn => {
+    btn.classList.remove('active', 'active-sun', 'active-uv');
+    if (btn.dataset.mode === mode) {
+      btn.classList.add(mode === 'sunlit' ? 'active-sun' : mode === 'uv' ? 'active-uv' : 'active');
+    }
+  });
+  if (!silent) playModeChime(mode);
+}
+
+HERO_LAYOUT.forEach(cfg => spawnBear(cfg));
+
+/* =========================================================
+ * 9. 按住拖拽小熊软糖 + 与其他软糖实时碰撞交互
+ * ========================================================= */
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.18);
+const planeHit = new THREE.Vector3();
+
+let dragBear = null;
+let dragOffset = new THREE.Vector3();
+let dragTarget = new THREE.Vector3();
+let dragStartClient = { x: 0, y: 0 };
+let hasMovedDuringDrag = false;
+
+function getPointerNDC(e) {
+  pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+}
+
+// 捕获阶段优先拦截：按住小熊时彻底阻止 OrbitControls 抢占视角！
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  if (isRecording || e.button !== 0) return;
+  getPointerNDC(e);
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(bears.map(b => b.mesh), false);
+  if (hits.length > 0 && hits[0].object.userData.bear) {
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    dragBear = hits[0].object.userData.bear;
+    controls.enabled = false;
+    renderer.domElement.classList.add('dragging-bear');
+    dragStartClient = { x: e.clientX, y: e.clientY };
+    hasMovedDuringDrag = false;
+
+    if (raycaster.ray.intersectPlane(dragPlane, planeHit)) {
+      dragOffset.set(
+        dragBear.group.position.x - planeHit.x,
+        0,
+        dragBear.group.position.z - planeHit.z
+      );
+      dragTarget.copy(dragBear.group.position);
+    }
+    // 捏起瞬间的 Q 弹反馈
+    jiggleBear(dragBear, 0.9, 0, 0, false);
+  }
+}, { capture: true });
+
+window.addEventListener('pointermove', (e) => {
+  if (!dragBear) return;
+  if (Math.hypot(e.clientX - dragStartClient.x, e.clientY - dragStartClient.y) > 5) {
+    hasMovedDuringDrag = true;
+  }
+  getPointerNDC(e);
+  raycaster.setFromCamera(pointer, camera);
+  if (raycaster.ray.intersectPlane(dragPlane, planeHit)) {
+    let tx = planeHit.x + dragOffset.x;
+    let tz = planeHit.z + dragOffset.z;
+    const dist = Math.hypot(tx, tz);
+    const maxR = DISH_RADIUS - 0.15;
+    if (dist > maxR) {
+      tx *= maxR / dist;
+      tz *= maxR / dist;
+    }
+    dragTarget.set(tx, 0.16, tz);
+  }
+});
+
+function releaseDrag() {
+  if (!dragBear) return;
+  if (!hasMovedDuringDrag) {
+    // 轻点未拖动：原地欢快小跳一下
+    dragBear.vy = 3.2;
+    dragBear.angVel += (Math.random() - 0.5) * 3.0;
+    spawnPopBurst(dragBear.group.position, currentMode === 'uv' ? dragBear.flavor.uvEmissive : dragBear.flavor.color, 7);
+  } else {
+    // 拖动松手：保留甩出速度，让软糖继续滑行撞击！
+    dragBear.vx = Math.max(-14, Math.min(14, dragBear.vx * 1.15));
+    dragBear.vz = Math.max(-14, Math.min(14, dragBear.vz * 1.15));
+  }
+  dragBear = null;
+  if (!isRecording) controls.enabled = true;
+  renderer.domElement.classList.remove('dragging-bear');
+}
+window.addEventListener('pointerup', releaseDrag);
+window.addEventListener('pointercancel', releaseDrag);
+
+document.getElementById('mode-studio').addEventListener('click', () => setMode('studio'));
+document.getElementById('mode-sunlit').addEventListener('click', () => setMode('sunlit'));
+document.getElementById('mode-uv').addEventListener('click', () => setMode('uv'));
+document.getElementById('btn-rain').addEventListener('click', () => {
+  triggerGummyRain(6);
+  playSquishSound(1.25, 0.8);
+});
+document.getElementById('btn-jiggle').addEventListener('click', () => triggerJiggleWave(false));
+
+const btnSugar = document.getElementById('btn-sugar');
+function toggleSugar(forceState, silent = false) {
+  sugarCoated = typeof forceState === 'boolean' ? forceState : !sugarCoated;
+  btnSugar.classList.toggle('on', sugarCoated);
+  bears.forEach(b => {
+    b.sugarInst.visible = sugarCoated;
+    applyModeToBearMaterial(b, currentModeBlend);
+  });
+  if (!silent) playSugarSound(sugarCoated);
+}
+btnSugar.addEventListener('click', () => toggleSugar());
+
+/* =========================================================
+ * 10. 15 秒电影级运镜录屏（#btn-record）
+ *     包含自动“拖拽冲撞连锁弹跳”表演！
+ * ========================================================= */
+let isRecording = false;
+let recStartTime = 0;
+let mediaRecorder = null;
+let recChunks = [];
+let recFlags = {};
+
+// 3D 场景内可视化柔光拖拽环（可被 canvas.captureStream 100% 录进视频！）
+const demoCursor3D = new THREE.Group();
+const dcRingGeo = new THREE.RingGeometry(0.46, 0.58, 40);
+dcRingGeo.rotateX(-Math.PI / 2);
+const dcRingMat = new THREE.MeshBasicMaterial({
+  color: 0xffffff,
+  transparent: true,
+  opacity: 0.92,
+  side: THREE.DoubleSide,
+  depthTest: false,
+});
+const dcRing = new THREE.Mesh(dcRingGeo, dcRingMat);
+const dcCoreGeo = new THREE.CircleGeometry(0.42, 32);
+dcCoreGeo.rotateX(-Math.PI / 2);
+const dcCoreMat = new THREE.MeshBasicMaterial({
+  color: 0xff4d79,
+  transparent: true,
+  opacity: 0.28,
+  side: THREE.DoubleSide,
+  depthTest: false,
+});
+const dcCore = new THREE.Mesh(dcCoreGeo, dcCoreMat);
+demoCursor3D.add(dcCore, dcRing);
+demoCursor3D.renderOrder = 99;
+demoCursor3D.visible = false;
+scene.add(demoCursor3D);
+
+const btnRecord = document.getElementById('btn-record');
+
+function updateDemoCursorScreen(worldX, worldY, worldZ, visible, pressing = false) {
+  demoCursor3D.visible = !!visible;
+  if (!visible) return;
+  demoCursor3D.position.set(worldX, worldY + 0.32, worldZ);
+  const pulse = pressing ? 0.92 + Math.sin(performance.now() * 0.014) * 0.08 : 1.05;
+  demoCursor3D.scale.setScalar(pulse);
+  dcRingMat.color.setHex(currentMode === 'uv' ? 0x38f9d7 : 0xffffff);
+  dcCoreMat.color.setHex(currentMode === 'uv' ? 0x38f9d7 : 0xff3b6b);
+}
+
+btnRecord.addEventListener('click', () => {
+  if (isRecording) return;
+  startCinemaRecording();
+});
+
+function startCinemaRecording() {
+  window.__RECORD_DONE = false;
+  releaseDrag();
+  while (bears.length > HERO_LAYOUT.length) {
+    const removed = bears.pop();
+    bearsGroup.remove(removed.group);
+    removed.mat.dispose();
+  }
+  HERO_LAYOUT.forEach((cfg, i) => {
+    const b = bears[i];
+    b.group.position.set(cfg.x, 0, cfg.z);
+    b.group.rotation.set(0, cfg.rotY, 0);
+    b.vx = b.vy = b.vz = b.angVel = 0;
+  });
+  toggleSugar(false, true);
+  setMode('studio', true);
+
+  isRecording = true;
+  recStartTime = performance.now();
+  recFlags = {};
+  document.body.classList.add('recording-mode');
+  btnRecord.classList.add('recording');
+  controls.enabled = false;
+
+  const stream = renderer.domElement.captureStream(30);
+  const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+    ? 'video/webm;codecs=vp9'
+    : 'video/webm';
+  mediaRecorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6000000 });
+  recChunks = [];
+  mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recChunks.push(e.data); };
+  mediaRecorder.onstop = () => {
+    const blob = new Blob(recChunks, { type: 'video/webm' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'gummy_bears_raw.webm';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    isRecording = false;
+    dragBear = null;
+    updateDemoCursorScreen(0, 0, 0, false);
+    document.body.classList.remove('recording-mode');
+    btnRecord.classList.remove('recording');
+    controls.enabled = true;
+    window.__RECORD_DONE = true;
+  };
+  mediaRecorder.start(200);
+}
+
+function updateCinemaCamera(t) {
+  const smooth = (a, b, x) => {
+    const u = Math.max(0, Math.min(1, (x - a) / (b - a)));
+    return u * u * (3 - 2 * u);
+  };
+
+  // --- 相机轨：先稳稳俯拍看清两次拖拽碰撞，再拉近看软糖雨/酸砂，最后阳光水晶 & 紫外荧光夜 ---
+  let ang = 0.0;
+  let rad = 11.4;
+  let camY = 9.0;
+  let tgtY = 0.2;
+
+  if (t < 4.4) {
+    const u = smooth(0, 4.4, t);
+    ang = -0.10 + u * 0.34;
+    rad = 11.4 - u * 0.6;
+    camY = 9.0 - u * 0.8;
+  } else if (t < 8.0) {
+    const u = smooth(4.4, 5.8, t);
+    const out = smooth(7.0, 8.0, t);
+    ang = 0.24 + (t - 4.4) * 0.22;
+    rad = 10.8 - u * 3.4 + out * 2.8;
+    camY = 8.2 - u * 3.2 + out * 2.4;
+    tgtY = 0.24;
+  } else if (t < 11.2) {
+    const u = smooth(8.0, 11.2, t);
+    ang = 1.04 + u * 0.86;
+    rad = 10.2 + Math.sin(u * Math.PI) * 0.6;
+    camY = 7.4 + u * 0.9;
+  } else {
+    const u = smooth(11.2, 15.0, t);
+    ang = 1.90 + u * 0.85;
+    rad = 10.4 - u * 0.8;
+    camY = 8.3 - u * 0.9;
+  }
+
+  camera.position.set(Math.sin(ang) * rad, camY, Math.cos(ang) * rad);
+  camera.lookAt(0, tgtY, 0.15);
+  camera.updateMatrixWorld();
+
+  // --- 真实脚本拖拽碰撞表演 1 (0.75s ~ 2.55s)：拖起草莓熊横扫盘心撞散群熊 ---
+  if (t >= 0.75 && t < 2.55) {
+    const b0 = bears[0];
+    if (!recFlags.drag1Start) {
+      recFlags.drag1Start = true;
+      dragBear = b0;
+      jiggleBear(b0, 1.0, 0, -1, true);
+    }
+    const u = smooth(0.75, 2.55, t);
+    // S 型拖拽轨迹：从前中 (0, 1.45) 拖过左中 (-1.1, -0.3) 再扫向右中 (1.5, -1.2)
+    const tx = Math.sin(u * Math.PI * 1.45) * -1.45 + u * 1.35;
+    const tz = 1.45 - u * 2.85;
+    dragTarget.set(tx, 0.18, tz);
+    updateDemoCursorScreen(b0.group.position.x, b0.group.position.y + 0.55, b0.group.position.z, true, true);
+  } else if (t >= 2.55 && !recFlags.drag1End) {
+    recFlags.drag1End = true;
+    if (dragBear === bears[0]) {
+      bears[0].vx = 4.2;
+      bears[0].vz = -3.8;
+      bears[0].angVel = 3.2;
+      dragBear = null;
+    }
+    updateDemoCursorScreen(0, 0, 0, false);
+  }
+
+  // --- 真实脚本拖拽碰撞表演 2 (2.85s ~ 4.15s)：抓起右前青苹果熊横向甩撞 ---
+  if (t >= 2.85 && t < 4.15) {
+    const b2 = bears[2];
+    if (!recFlags.drag2Start) {
+      recFlags.drag2Start = true;
+      dragBear = b2;
+      recFlags.d2sx = b2.group.position.x;
+      recFlags.d2sz = b2.group.position.z;
+      jiggleBear(b2, 0.95, -1, 0, true);
+    }
+    const u = smooth(2.85, 4.15, t);
+    const tx = recFlags.d2sx + (-2.35 - recFlags.d2sx) * u;
+    const tz = recFlags.d2sz + (0.25 - recFlags.d2sz) * u;
+    dragTarget.set(tx, 0.18, tz);
+    updateDemoCursorScreen(b2.group.position.x, b2.group.position.y + 0.55, b2.group.position.z, true, true);
+  } else if (t >= 4.15 && !recFlags.drag2End) {
+    recFlags.drag2End = true;
+    if (dragBear === bears[2]) {
+      bears[2].vx = -5.5;
+      bears[2].vz = -2.2;
+      bears[2].angVel = -3.8;
+      dragBear = null;
+    }
+    updateDemoCursorScreen(0, 0, 0, false);
+  }
+
+  // --- 软糖雨、酸砂、阳光水晶、紫外荧光夜 + 霓虹终场拖拽 ---
+  if (t >= 4.5 && !recFlags.rain) { recFlags.rain = true; triggerGummyRain(6); }
+  if (t >= 6.4 && !recFlags.sugarOn) { recFlags.sugarOn = true; toggleSugar(true, true); }
+  if (t >= 8.0 && !recFlags.sunlit) {
+    recFlags.sunlit = true;
+    toggleSugar(false, true);
+    setMode('sunlit', true);
+  }
+  if (t >= 9.2 && !recFlags.wave1) { recFlags.wave1 = true; triggerJiggleWave(true); }
+  if (t >= 11.2 && !recFlags.uv) { recFlags.uv = true; setMode('uv', true); }
+
+  // 12.1s ~ 13.5s：紫外荧光夜彩蛋再秀一次发光拖拽横扫！
+  if (t >= 12.1 && t < 13.5) {
+    const b1 = bears[1];
+    if (!recFlags.drag3Start) {
+      recFlags.drag3Start = true;
+      dragBear = b1;
+      recFlags.d3sx = b1.group.position.x;
+      recFlags.d3sz = b1.group.position.z;
+      jiggleBear(b1, 1.05, 1, 0, true);
+    }
+    const u = smooth(12.1, 13.5, t);
+    const tx = recFlags.d3sx + (2.1 - recFlags.d3sx) * u;
+    const tz = recFlags.d3sz + (-0.6 - recFlags.d3sz) * u;
+    dragTarget.set(tx, 0.18, tz);
+    updateDemoCursorScreen(b1.group.position.x, b1.group.position.y + 0.55, b1.group.position.z, true, true);
+  } else if (t >= 13.5 && !recFlags.drag3End) {
+    recFlags.drag3End = true;
+    if (dragBear === bears[1]) {
+      bears[1].vx = 5.2;
+      bears[1].vz = -1.8;
+      bears[1].angVel = 4.2;
+      dragBear = null;
+    }
+    updateDemoCursorScreen(0, 0, 0, false);
+  }
+}
+
+/* =========================================================
+ * 11. 主动画与真实 2D/3D 软糖碰撞物理循环
+ * ========================================================= */
+let lastTime = performance.now();
+const DISH_RADIUS = 4.15;
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.035, (now - lastTime) / 1000);
+  lastTime = now;
+  const elapsed = now * 0.001;
+
+  // 1) 模式光影平滑插值
+  const target = MODE_PRESETS[currentMode];
+  const k = Math.min(1, dt * 4.2);
+  currentModeBlend.bg.lerp(target.bg, k);
+  currentModeBlend.table.lerp(target.table, k);
+  currentModeBlend.dishColor.lerp(target.dishColor, k);
+  currentModeBlend.dishEmissive.lerp(target.dishEmissive, k);
+  currentModeBlend.rimColor.lerp(target.rimColor, k);
+  currentModeBlend.keyColor.lerp(target.keyColor, k);
+  currentModeBlend.rimLightColor.lerp(target.rimLightColor, k);
+  currentModeBlend.dishTrans += (target.dishTrans - currentModeBlend.dishTrans) * k;
+  currentModeBlend.dishRough += (target.dishRough - currentModeBlend.dishRough) * k;
+  currentModeBlend.dishEmissiveInt += (target.dishEmissiveInt - currentModeBlend.dishEmissiveInt) * k;
+  currentModeBlend.rimEmissiveInt += (target.rimEmissiveInt - currentModeBlend.rimEmissiveInt) * k;
+  currentModeBlend.hemiInt += (target.hemiInt - currentModeBlend.hemiInt) * k;
+  currentModeBlend.keyInt += (target.keyInt - currentModeBlend.keyInt) * k;
+  currentModeBlend.rimLightInt += (target.rimLightInt - currentModeBlend.rimLightInt) * k;
+  currentModeBlend.uvInt += (target.uvInt - currentModeBlend.uvInt) * k;
+  currentModeBlend.dustOpacity += (target.dustOpacity - currentModeBlend.dustOpacity) * k;
+  currentModeBlend.bearTrans += (target.bearTrans - currentModeBlend.bearTrans) * k;
+  currentModeBlend.bearEmissiveInt += (target.bearEmissiveInt - currentModeBlend.bearEmissiveInt) * k;
+  currentModeBlend.exposure += (target.exposure - currentModeBlend.exposure) * k;
+  currentModeBlend.useUvColor += (target.useUvColor - currentModeBlend.useUvColor) * k;
+
+  scene.background.copy(currentModeBlend.bg);
+  scene.fog.color.copy(currentModeBlend.bg);
+  tableMat.color.copy(currentModeBlend.table);
+  dishMat.color.copy(currentModeBlend.dishColor);
+  dishMat.transmission = currentModeBlend.dishTrans;
+  dishMat.roughness = currentModeBlend.dishRough;
+  dishMat.emissive.copy(currentModeBlend.dishEmissive);
+  dishMat.emissiveIntensity = currentModeBlend.dishEmissiveInt;
+  rimRingMat.color.copy(currentModeBlend.rimColor);
+  rimRingMat.emissiveIntensity = currentModeBlend.rimEmissiveInt;
+  hemiLight.intensity = currentModeBlend.hemiInt;
+  keyLight.color.copy(currentModeBlend.keyColor);
+  keyLight.intensity = currentModeBlend.keyInt;
+  rimLight.color.copy(currentModeBlend.rimLightColor);
+  rimLight.intensity = currentModeBlend.rimLightInt;
+  renderer.toneMappingExposure = currentModeBlend.exposure;
+
+  uvLightA.intensity = currentModeBlend.uvInt;
+  uvLightB.intensity = currentModeBlend.uvInt;
+  uvLightA.position.set(Math.cos(elapsed * 0.9) * 5.2, 4.5, Math.sin(elapsed * 0.9) * 5.2);
+  uvLightB.position.set(Math.cos(elapsed * 0.9 + Math.PI) * 5.2, 4.2, Math.sin(elapsed * 0.9 + Math.PI) * 5.2);
+
+  for (let i = 0; i < sprinkles.length; i++) {
+    sprinkles[i].material.emissiveIntensity = 0.12 + currentModeBlend.useUvColor * 1.1;
+  }
+
+  dustMat.opacity = currentModeBlend.dustOpacity;
+  if (dustMat.opacity > 0.01) {
+    const posAttr = dustGeo.attributes.position;
+    for (let i = 0; i < dustCount; i++) {
+      const m = dustMeta[i];
+      const a = m.ang + elapsed * m.speed * 0.35;
+      posAttr.setXYZ(i, Math.cos(a) * m.r, m.y + Math.sin(elapsed * 1.2 + m.phase) * 0.25, Math.sin(a) * m.r);
+    }
+    posAttr.needsUpdate = true;
+  }
+
+  // 2) 积分移动、拖拽弹簧跟随与重力落盘
+  for (let i = 0; i < bears.length; i++) {
+    const b = bears[i];
+    applyModeToBearMaterial(b, currentModeBlend);
+
+    if (b === dragBear) {
+      // 丝滑弹簧跟随鼠标，保留真实拖拽速度用于撞击其他软糖
+      const follow = Math.min(1, dt * 24);
+      const nx = b.group.position.x + (dragTarget.x - b.group.position.x) * follow;
+      const nz = b.group.position.z + (dragTarget.z - b.group.position.z) * follow;
+      const ny = b.group.position.y + (0.16 - b.group.position.y) * Math.min(1, dt * 16);
+      if (dt > 0.001) {
+        b.vx = (nx - b.group.position.x) / dt;
+        b.vz = (nz - b.group.position.z) / dt;
+      }
+      b.vy = 0;
+      b.group.position.set(nx, ny, nz);
+      // 拖动惯性让果冻表面微微滞后晃动
+      const speed = Math.hypot(b.vx, b.vz);
+      if (speed > 0.5) {
+        const cos = Math.cos(-b.group.rotation.y);
+        const sin = Math.sin(-b.group.rotation.y);
+        const lx = (-b.vx * cos + b.vz * sin) * 0.04;
+        const lz = (-b.vx * sin - b.vz * cos) * 0.04;
+        b.shearX += (Math.max(-0.55, Math.min(0.55, lx)) - b.shearX) * Math.min(1, dt * 10);
+        b.shearZ += (Math.max(-0.55, Math.min(0.55, lz)) - b.shearZ) * Math.min(1, dt * 10);
+      }
+    } else {
+      // 自由滑行 + 盘面轻微阻尼 + 重力弹跳
+      b.group.position.x += b.vx * dt;
+      b.group.position.z += b.vz * dt;
+      b.group.rotation.y += b.angVel * dt;
+
+      const onGround = b.group.position.y <= 0.01;
+      const linDamp = onGround ? Math.pow(0.06, dt) : Math.pow(0.65, dt);
+      b.vx *= linDamp;
+      b.vz *= linDamp;
+      b.angVel *= Math.pow(0.08, dt);
+
+      if (b.group.position.y > 0 || b.vy !== 0) {
+        b.vy -= 15.5 * dt;
+        b.group.position.y += b.vy * dt;
+        if (b.group.position.y <= 0) {
+          b.group.position.y = 0;
+          if (Math.abs(b.vy) > 1.3) {
+            const impact = Math.min(1.4, Math.abs(b.vy) / 5.5);
+            b.vy = -b.vy * 0.42;
+            b.squashVel -= 8.8 * impact;
+            if (!isRecording && impact > 0.32) playCollideSound(impact * 0.65);
+          } else {
+            b.vy = 0;
+          }
+        }
+      }
+    }
+
+    // 盘沿弹性回弹墙壁
+    const dist = Math.hypot(b.group.position.x, b.group.position.z);
+    if (dist > DISH_RADIUS) {
+      const nx = b.group.position.x / dist;
+      const nz = b.group.position.z / dist;
+      b.group.position.x = nx * DISH_RADIUS;
+      b.group.position.z = nz * DISH_RADIUS;
+      const vn = b.vx * nx + b.vz * nz;
+      if (vn > 0) {
+        b.vx -= 1.68 * vn * nx;
+        b.vz -= 1.68 * vn * nz;
+        b.angVel += (Math.random() - 0.5) * vn * 0.8;
+        if (vn > 1.2) {
+          jiggleBear(b, Math.min(1.1, vn * 0.14), -nx, -nz, true);
+          if (!isRecording) playCollideSound(Math.min(0.85, vn * 0.12));
+        }
+      }
+    }
+  }
+
+  // 3) 软糖之间弹性冲量碰撞（支持被拖拽软糖撞飞其他软糖 + 连锁碰撞！）
+  for (let i = 0; i < bears.length; i++) {
+    for (let j = i + 1; j < bears.length; j++) {
+      const a = bears[i];
+      const b = bears[j];
+      if (Math.abs(a.group.position.y - b.group.position.y) > 0.72) continue;
+
+      const dx = b.group.position.x - a.group.position.x;
+      const dz = b.group.position.z - a.group.position.z;
+      const dist = Math.hypot(dx, dz);
+      const minDist = a.radius + b.radius;
+
+      if (dist > 0.0001 && dist < minDist) {
+        const nx = dx / dist;
+        const nz = dz / dist;
+        const overlap = minDist - dist;
+
+        const aDragged = a === dragBear;
+        const bDragged = b === dragBear;
+
+        // 位置分离（被拖拽的那只稳稳跟手，撞开对方！）
+        if (aDragged && !bDragged) {
+          b.group.position.x += nx * overlap;
+          b.group.position.z += nz * overlap;
+        } else if (bDragged && !aDragged) {
+          a.group.position.x -= nx * overlap;
+          a.group.position.z -= nz * overlap;
+        } else {
+          a.group.position.x -= nx * overlap * 0.5;
+          a.group.position.z -= nz * overlap * 0.5;
+          b.group.position.x += nx * overlap * 0.5;
+          b.group.position.z += nz * overlap * 0.5;
+        }
+
+        // 相对法向速度与弹性冲量传递
+        const rvx = b.vx - a.vx;
+        const rvz = b.vz - a.vz;
+        const velAlongNormal = rvx * nx + rvz * nz;
+
+        if (velAlongNormal < 0) {
+          const restitution = 0.74;
+          const jImp = -(1 + restitution) * velAlongNormal;
+          if (aDragged && !bDragged) {
+            b.vx += jImp * nx * 1.15;
+            b.vz += jImp * nz * 1.15;
+            b.angVel += (nx * a.vz - nz * a.vx) * 0.45 + (Math.random() - 0.5) * 2.2;
+          } else if (bDragged && !aDragged) {
+            a.vx -= jImp * nx * 1.15;
+            a.vz -= jImp * nz * 1.15;
+            a.angVel += (nx * b.vz - nz * b.vx) * 0.45 + (Math.random() - 0.5) * 2.2;
+          } else {
+            a.vx -= jImp * 0.5 * nx;
+            a.vz -= jImp * 0.5 * nz;
+            b.vx += jImp * 0.5 * nx;
+            b.vz += jImp * 0.5 * nz;
+            const spinKick = (Math.random() - 0.5) * Math.min(4.5, Math.abs(velAlongNormal) * 0.65);
+            a.angVel -= spinKick;
+            b.angVel += spinKick;
+          }
+
+          const hitSpeed = Math.abs(velAlongNormal);
+          if (hitSpeed > 0.85) {
+            const strength = Math.min(1.25, hitSpeed * 0.16);
+            jiggleBear(a, strength, -nx, -nz, true);
+            jiggleBear(b, strength, nx, nz, true);
+            if (hitSpeed > 2.2) {
+              const mid = new THREE.Vector3(
+                (a.group.position.x + b.group.position.x) * 0.5,
+                0.2,
+                (a.group.position.z + b.group.position.z) * 0.5
+              );
+              spawnPopBurst(mid, currentMode === 'uv' ? b.flavor.uvEmissive : b.flavor.color, 4);
+            }
+            if (!isRecording) playCollideSound(strength);
+          }
+        }
+      }
+    }
+  }
+
+  // 4) 更新每只软糖的阻尼谐振子果冻抖动
+  for (let i = 0; i < bears.length; i++) {
+    const b = bears[i];
+    const stiff = 165.0;
+    const damp = 7.0;
+    b.squashVel += (-stiff * b.squash - damp * b.squashVel) * dt;
+    b.squash += b.squashVel * dt;
+
+    b.shearXVel += (-130.0 * b.shearX - 6.2 * b.shearXVel) * dt;
+    b.shearX += b.shearXVel * dt;
+    b.shearZVel += (-130.0 * b.shearZ - 6.2 * b.shearZVel) * dt;
+    b.shearZ += b.shearZVel * dt;
+
+    const breathe = Math.sin(elapsed * 2.1 + b.phase) * 0.015;
+    const u = b.mat.userData.jellyUniforms;
+    u.uSquash.value = b.squash + breathe;
+    u.uShearX.value = b.shearX;
+    u.uShearZ.value = b.shearZ;
+
+    if (b.sugarInst.visible) {
+      const sy = Math.max(0.55, 1.0 + u.uSquash.value);
+      const sxz = 1.0 / Math.sqrt(sy);
+      b.sugarInst.scale.set(sxz, sy, sxz);
+    }
+  }
+
+  // 5) 更新果味星点
+  for (let i = popParticles.length - 1; i >= 0; i--) {
+    const p = popParticles[i];
+    p.life -= dt;
+    if (p.life <= 0) {
+      scene.remove(p.sprite);
+      p.sprite.material.dispose();
+      popParticles.splice(i, 1);
+      continue;
+    }
+    p.vy -= 5.2 * dt;
+    p.sprite.position.x += p.vx * dt;
+    p.sprite.position.y += p.vy * dt;
+    p.sprite.position.z += p.vz * dt;
+    p.sprite.material.opacity = (p.life / p.maxLife) * 0.92;
+  }
+
+  if (isRecording) {
+    const recT = (now - recStartTime) / 1000;
+    updateCinemaCamera(recT);
+    if (recT >= 15.0 && mediaRecorder && mediaRecorder.state === 'recording') {
+      mediaRecorder.stop();
+    }
+  } else {
+    controls.update();
+  }
+
+  renderer.render(scene, camera);
+}
+
+requestAnimationFrame(animate);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>

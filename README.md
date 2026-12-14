@@ -30,6 +30,7 @@
 | **7. ROG RTX 5090 夜神 3D 拆解 (`rtx5090_teardown.html`)** | [🔧 点击在线拆 5090 夜神](https://littledragonman.github.io/single-file-3d-lab/rtx5090_teardown.html) | 6 层精密 CAD 爆炸拆解、CNC 钛灰装甲与四联轴流风扇（含背部第 4 排风扇）、Aura Sync 动态 GLSL 灯带、88 片铝鳍片与 8 根纯铜热管、纯铜均热板、黑金 PCB（GB202 硅晶圆 + 16 颗 32GB GDDR7 + 24+7 相供电）、3D 散热风道、12V-2x6 电流脉冲与暗黑棚拍/工程白棚/575W 满载烤机三模式切换 |
 | **8. A380 涡扇发动机 Trent 970 (`trent970_engine.html`)** | [✈️ 点击拉推力杆试车](https://littledragonman.github.io/single-file-3d-lab/trent970_engine.html) | 96 段 C² 样条极致圆滑航空整流罩与镜面进气唇口、24 叶参数化扭转宽弦钛合金风扇与白色螺旋整流锥、N1/N2/N3 三转子实时联动、18 支喷油嘴 GLSL 环形燃烧室火焰、剖面/360° 闭罩切换、6 段同轴爆炸分解、双涵道 3D 气流与 340 kN TOGA 满推起飞尾焰 |
 | **9. 3D 浮空岛 (`floating_island.html`)** | [🏝️ 点击登临浮空岛](https://littledragonman.github.io/single-file-3d-lab/floating_island.html) | 吉卜力天空微缩箱庭、柔焦水彩流云、环绕木露台风车塔、半木石屋与卷曲羽化炊烟、零穿模实心小木舟、FBM 焦散翡翠碧泉与同源色无缝倾泻飞瀑、10 组底部 3 棱魔力晶簇与 5 座可点击弹跳共鸣的嶙峋卫星浮岛、右侧天空参数滑块面板、晴空晨曦/晚霞云海/360° 水晶极光夜三态切换 |
+| **10. 3D 小熊软糖 (`gummy_bears.html`)** | [🐻 点击拖着小熊撞](https://littledragonman.github.io/single-file-3d-lab/gummy_bears.html) | 3D 光滑布尔 SDF + Marching Tetrahedra 一体平背浇铸（零内部拼缝）、6 种物理折射明胶口味（`ior: 1.47`）、按住拖拽甩出连锁弹性碰撞、体积守恒 Q 弹顶点形变、一键软糖雨、1050 颗细密酸砂结晶、糖果白盘/阳光水晶/紫外荧光夜黑镜派对三态切换 |
 
 ---
 
@@ -170,6 +171,22 @@
 
 <p align="center">
   <img src="./assets/floating_island_3modes.jpg" alt="3D 浮空岛三模式实拍对比" width="760" />
+</p>
+
+---
+
+## 🐻 Demo 10：3D 小熊软糖（Gummy Bears 3D Physics Lab）
+
+<p align="center">
+  <img src="./assets/gummy_clean_studio.png" alt="3D 小熊软糖平躺糖果白盘全景" width="720" />
+</p>
+
+- **Seamless SDF Smooth-Union Molded Geometry**：3D 光滑布尔有向距离场（SDF）+ Marching Tetrahedra + 牛顿等值面投影，一次浇铸出开放淀粉模具平背小熊软糖（凹耳窝、豆豆眼、立体口鼻与鼓鼓肚皮，零多球拼装内部穿帮重影），6 种宝石口味配 `ior: 1.47` 真实明胶折射与色深衰减。
+- **Press-and-Drag Billiards Collision & Soft-Body Wobble**：捕获阶段优先拦截小熊抓取，按住任意小熊即可丝滑拖行或甩出，与其他软糖触发弹性动量传递、偏心旋转、盘沿反弹、体积守恒顶点 Q 弹剪切晃动与 Web Audio 「啵唧」ASMR 音效。
+- **Gummy Rain, 1050 Sour Sugar Crystals & UV Blacklight Party**：支持一键下软糖雨、一键切换 1050 颗半透明细密酸砂微晶，以及 **糖果白盘 → 阳光水晶 → 紫外荧光夜（黑曜石镜面盘 + 青色霓虹光环 + 荧光小熊派对）** 三态平滑反转，内置含 3D 拖拽光环的 15 秒电影级录屏。
+
+<p align="center">
+  <img src="./assets/gummy_bears_3modes.jpg" alt="3D 小熊软糖三模式实拍对比" width="760" />
 </p>
 
 ---
