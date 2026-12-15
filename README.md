@@ -31,6 +31,7 @@
 | **8. A380 涡扇发动机 Trent 970 (`trent970_engine.html`)** | [✈️ 点击拉推力杆试车](https://littledragonman.github.io/single-file-3d-lab/trent970_engine.html) | 96 段 C² 样条极致圆滑航空整流罩与镜面进气唇口、24 叶参数化扭转宽弦钛合金风扇与白色螺旋整流锥、N1/N2/N3 三转子实时联动、18 支喷油嘴 GLSL 环形燃烧室火焰、剖面/360° 闭罩切换、6 段同轴爆炸分解、双涵道 3D 气流与 340 kN TOGA 满推起飞尾焰 |
 | **9. 3D 浮空岛 (`floating_island.html`)** | [🏝️ 点击登临浮空岛](https://littledragonman.github.io/single-file-3d-lab/floating_island.html) | 吉卜力天空微缩箱庭、柔焦水彩流云、环绕木露台风车塔、半木石屋与卷曲羽化炊烟、零穿模实心小木舟、FBM 焦散翡翠碧泉与同源色无缝倾泻飞瀑、10 组底部 3 棱魔力晶簇与 5 座可点击弹跳共鸣的嶙峋卫星浮岛、右侧天空参数滑块面板、晴空晨曦/晚霞云海/360° 水晶极光夜三态切换 |
 | **10. 3D 小熊软糖 (`gummy_bears.html`)** | [🐻 点击拖着小熊撞](https://littledragonman.github.io/single-file-3d-lab/gummy_bears.html) | 3D 光滑布尔 SDF + Marching Tetrahedra 一体平背浇铸（零内部拼缝）、6 种物理折射明胶口味（`ior: 1.47`）、按住拖拽甩出连锁弹性碰撞、体积守恒 Q 弹顶点形变、一键软糖雨、1050 颗细密酸砂结晶、糖果白盘/阳光水晶/紫外荧光夜黑镜派对三态切换 |
+| **11. Post-ASI 浮空乌托邦 (`post_asi_utopia.html`)** | [🌌 点击飞入浮空城](https://littledragonman.github.io/single-file-3d-lab/post_asi_utopia.html) | 基于开源 5,165 行体素世界深度交互增强（致敬 `RezAIT00/agent-demos`）：全屏 360° 自由缩放漫游、6 大地标一键平滑飞入（黄金能量环/服务器博物馆/聚变穹顶/猛犸象谷/自建造区与巨型棋盘/太空电梯）、半浮点 HDR+Bloom 黄金黄昏/晴空正午/赛博星夜三态反转、高空风瀑环境音与 30 秒大片录屏 |
 
 ---
 
@@ -187,6 +188,22 @@
 
 <p align="center">
   <img src="./assets/gummy_bears_3modes.jpg" alt="3D 小熊软糖三模式实拍对比" width="760" />
+</p>
+
+---
+
+## 🌌 Demo 11：Post-ASI 浮空乌托邦 · 交互增强版（Post-ASI Voxel Utopia Remix）
+
+<p align="center">
+  <img src="./assets/utopia_clean_sunset.png" alt="Post-ASI 浮空乌托邦黄金黄昏全景" width="720" />
+</p>
+
+- **Full-Viewport 360° Exploration & 6 Landmark Fly-Ins**：在开源 5,165 行体素世界（致敬 `RezAIT00/agent-demos`）基础上彻底解放固定镜头与 16:9 黑边，接入 `OrbitControls` 自由旋转缩放与 6 大地标平滑飞入（Steward 黄金太阳环、旧时代服务器博物馆 & 紫色聚变穹顶、猛犸象谷 & 逆流云瀑、自建造工地 & 巨型国际象棋、太空电梯 & 生态塔树），近距离观赏 800 位微型乐高居民。
+- **Native Half-Float HDR + Mip-Chain Bloom Day/Night Toggle**：接管原生天空着色器 12 个线性 HDR 色彩参数、五组光源及后处理雾效与 Bloom 强度，实现 **黄金黄昏 → 晴空正午 → 赛博星夜（程序化圆润星穹 + 0.36 增强 Bloom，黄金光束、螺旋无人机群、岩层青色矿脉与岛底脉冲水晶璀璨绽放）** 三态丝滑切换。
+- **Web Audio Soundscape & 30s Cinema Tour Recorder**：内置高空风瀑与太阳和弦环境音开关，支持一键录制 **30 秒 9 关键帧样条电影大片**。
+
+<p align="center">
+  <img src="./assets/post_asi_utopia_3modes.jpg" alt="Post-ASI 浮空乌托邦三态昼夜实拍对比" width="760" />
 </p>
 
 ---
